@@ -28,7 +28,7 @@ files.add(ROOT/'test_augment_tracker_metadata.py')
 files.add(ROOT/'desktop/tools/prepare_augment_tracker_metadata.py')
 files.add(ROOT/'fixtures/appearance-records-16.23.json')
 files.add(ROOT/'fixtures/augment-tracker-packets-16.23.json')
-output=ROOT.parent/'Match History/Match-History-0.4.23-source.zip';output.parent.mkdir(parents=True,exist_ok=True)
+output=ROOT.parent/'Match History/Match-History-0.4.24-source.zip';output.parent.mkdir(parents=True,exist_ok=True)
 private_values=[str(pathlib.Path.home()).encode(),pathlib.Path.home().as_posix().encode()]
 index=ROOT/'cache/index.json'
 if index.exists():

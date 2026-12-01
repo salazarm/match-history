@@ -6,7 +6,7 @@ A Windows desktop app for reviewing League of Legends damage, eliminations, dama
 
 ## Run
 
-Download `Match-History-0.4.23-win-x64.exe` and open it. Python and Node do not need to be installed. Keep League of Legends running and signed in when syncing or downloading replays.
+Download `Match-History-0.4.24-win-x64.exe` and open it. Python and Node do not need to be installed. Keep League of Legends running and signed in when syncing or downloading replays.
 
 First launch records a sync baseline without importing historical games. Later refreshes import games completed since the last successful sync. Existing saved games remain available offline. Use **Download & Analyze** on a listed game to explicitly request detailed analysis. Download limits and unavailable replays are reported in the app.
 

@@ -57,8 +57,9 @@ class TrackerTests(unittest.TestCase):
     def test_path_escape_and_live_root_are_rejected(self):
         self.assertEqual(backfill.archived_replay(self.root,self.doc),self.raw.resolve())
         escaped=copy.deepcopy(self.doc);escaped['source']['archivePath']='../elsewhere.rofl';self.assertIsNone(backfill.archived_replay(self.root,escaped))
-        with patch.object(backfill.urllib.request,'urlopen',return_value=io.BytesIO(json.dumps({'root':str(self.root)}).encode())):
-            with self.assertRaisesRegex(RuntimeError,'Close Match History'):backfill.require_offline(self.root)
+        with patch.object(backfill.urllib.request,'urlopen',side_effect=lambda *a,**k:io.BytesIO(json.dumps({'root':str(self.root)}).encode())):
+            for candidate in (self.root,self.root/'replays'/'..'):
+                with self.assertRaisesRegex(RuntimeError,'Close Match History'):backfill.require_offline(candidate)
 
     def test_only_archived_candidates_publish_and_progress_is_saved(self):
         path=self.root/'cache/matches/NA1_1.json';path.write_text(json.dumps(self.doc))

@@ -12,6 +12,7 @@ from augment_trackers import attach_recorded_trackers
 
 
 def require_offline(root):
+    root=Path(root).resolve()
     try:
         with urllib.request.urlopen('http://127.0.0.1:8767/api/health',timeout=2)as response:running=json.load(response)
         active=running.get('root')
