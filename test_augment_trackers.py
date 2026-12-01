@@ -55,7 +55,7 @@ class TrackerTests(unittest.TestCase):
         self.assertNotIn('private raw packet',json.dumps(result));self.assertNotIn('private raw packet',(self.root/'logs/frontend.jsonl').read_text())
 
     def test_path_escape_and_live_root_are_rejected(self):
-        self.assertEqual(backfill.archived_replay(self.root,self.doc),self.raw)
+        self.assertEqual(backfill.archived_replay(self.root,self.doc),self.raw.resolve())
         escaped=copy.deepcopy(self.doc);escaped['source']['archivePath']='../elsewhere.rofl';self.assertIsNone(backfill.archived_replay(self.root,escaped))
         with patch.object(backfill.urllib.request,'urlopen',return_value=io.BytesIO(json.dumps({'root':str(self.root)}).encode())):
             with self.assertRaisesRegex(RuntimeError,'Close Match History'):backfill.require_offline(self.root)
