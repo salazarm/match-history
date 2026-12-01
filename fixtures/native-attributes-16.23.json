@@ -1,0 +1,34 @@
+{
+  "schema": "native-attributes-fixtures/v1",
+  "source": "Synthetic anonymous records verified with offline native deserializer",
+  "records": [
+    {
+      "name": "pair",
+      "payload": "72004a5e660717b1414f4127c498c441414141415e",
+      "replicationBuffer": "08443322111800000008000043430000f742",
+      "expected": {
+        "bonusArmor": 195.0,
+        "bonusMagicResistance": 123.5
+      },
+      "nativeMatched": true
+    },
+    {
+      "name": "armor-zero",
+      "payload": "72009b5e5b07bab1414f4127415e",
+      "replicationBuffer": "08443322110800000001ff",
+      "expected": {
+        "bonusArmor": 0.0
+      },
+      "nativeMatched": true
+    },
+    {
+      "name": "magic-only",
+      "payload": "7200e35e660720b1414f4127b96f414141",
+      "replicationBuffer": "0844332211100000000400009642",
+      "expected": {
+        "bonusMagicResistance": 75.0
+      },
+      "nativeMatched": true
+    }
+  ]
+}

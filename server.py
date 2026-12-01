@@ -165,6 +165,28 @@ class Handler(SimpleHTTPRequestHandler):
                     {"error": "Could not sync with League. Keep the client running and signed in."},
                 )
             return self.send_json(200, result)
+        playback = re.fullmatch(
+            r"/api/matches/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})/play", self.path
+        )
+        if playback:
+            if self.headers.get("Content-Length", "0") != "0":
+                return self.send_json(
+                    400, {"error": "Replay playback accepts only the saved match ID."}
+                )
+            from replay_playback import ReplayPlaybackError, play_saved_replay
+
+            try:
+                result = play_saved_replay(HERE, playback[1], self.server.client)
+            except ReplayPlaybackError as error:
+                status = {
+                    "invalid_request": 400,
+                    "match_not_found": 404,
+                    "client_offline": 503,
+                    "client_unavailable": 503,
+                    "playback_failed": 502,
+                }.get(error.code, 409)
+                return self.send_json(status, {"error": str(error), "code": error.code})
+            return self.send_json(202, result)
         stats = re.fullmatch(r"/api/matches/([A-Z0-9]+_\d+)/stats", self.path)
         if stats:
             document = _read_json(HERE / "cache/matches" / (stats[1] + ".json"), None)

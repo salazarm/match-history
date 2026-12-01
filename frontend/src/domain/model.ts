@@ -97,6 +97,31 @@ export const AdvancedStatsSchema = z.object({
   snapshots: z.array(z.object({ time: finite, players: z.array(StatsPlayerSchema) })),
   details: DetailsSchema.optional(),
 });
+const StatBonusFieldsSchema = z.object({
+  label: z.string(),
+  value: finite,
+  unit: z.string(),
+  stat: z.string(),
+  observedAt: finite,
+  acquiredAt: finite,
+  sampleCount: finite.nonnegative(),
+});
+const StatBonusMetricSchema = z.discriminatedUnion("source", [
+  StatBonusFieldsSchema.extend({
+    source: z.literal("calculated-from-recorded-snapshots"),
+    formula: z.object({ inputStat: z.string(), coefficient: finite, calculation: z.string() }),
+  }),
+  StatBonusFieldsSchema.extend({
+    source: z.literal("calculated-from-recorded-replay-attributes"),
+    formula: z.object({
+      kind: z.literal("bonus-defenses"),
+      constant: finite,
+      armorCoefficient: finite,
+      magicResistCoefficient: finite,
+      calculation: z.string(),
+    }),
+  }),
+]);
 const MetricSchema = z.object({
   label: z.string(),
   value: finite.nullable(),
@@ -107,6 +132,9 @@ const MetricSchema = z.object({
   variableIndex: z.number().optional(),
   decimals: z.number().nullable().optional(),
   observationScope: z.string().optional(),
+  aggregation: z.enum(["max-observed"]).optional(),
+  source: z.string().optional(),
+  sourceQuestId: z.number().int().nonnegative().optional(),
 });
 const AugmentTrackerSchema = z.object({
   augmentId: z.number(),
@@ -122,6 +150,15 @@ const ItemTrackerSchema = z.object({
 });
 const TrackersSchema = z.object({
   status: z.string(),
+  provenance: z
+    .object({
+      augmentAcquisitions: z
+        .array(
+          z.object({ participantId: z.number(), augmentId: z.number(), firstObservedAt: finite }),
+        )
+        .default([]),
+    })
+    .optional(),
   players: z
     .array(
       z.object({ participantId: z.number(), augments: z.array(AugmentTrackerSchema).default([]) }),
@@ -198,6 +235,43 @@ export const MatchDataSchema = z.object({
   advancedStats: AdvancedStatsSchema.optional(),
   augmentTrackers: TrackersSchema.nullable().optional(),
   itemTrackers: ItemTrackersSchema.nullable().optional(),
+  nativeAttributes: z
+    .object({
+      schema: z.literal("league-native-attributes/v1"),
+      revision: z.string(),
+      status: z.enum(["partial", "unavailable"]),
+      observations: z.array(
+        z.object({
+          time: finite,
+          participantId: z.number(),
+          values: z.object({ bonusArmor: finite, bonusMagicResistance: finite }),
+        }),
+      ),
+      provenance: z
+        .object({
+          source: z.literal("recorded-hero-replication"),
+          build: z.string(),
+          supported: z.boolean(),
+        })
+        .optional(),
+    })
+    .nullable()
+    .optional(),
+  augmentStatBonuses: z
+    .object({
+      schema: z.literal("league-augment-stat-bonuses/v1"),
+      revision: z.string(),
+      status: z.enum(["partial", "unavailable"]),
+      meaning: z.string(),
+      players: z.array(
+        z.object({
+          participantId: z.number(),
+          augmentId: z.number(),
+          metrics: z.array(StatBonusMetricSchema),
+        }),
+      ),
+    })
+    .optional(),
   augmentDamage: z
     .object({
       players: z

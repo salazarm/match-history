@@ -1,3 +1,7 @@
+import {
+  RIOT_HASTE_UNVERIFIED,
+  unverifiedChampionAttributes,
+} from "../../domain/attributeEvidence";
 import type { MatchData } from "../../domain/model";
 import { groups, type StatDefinition } from "./definitions";
 
@@ -163,6 +167,7 @@ export function createStatsModel(data: MatchData) {
   const definitions = groups.flatMap((group) => group[1]);
   function at(time: number, extra: Extra = data.advancedStats): StatSnapshot {
     const end = time >= data.duration - 0.001;
+    const unverified = unverifiedChampionAttributes(extra, data.duration);
     const frame = extra?.snapshots.filter((item) => item.time <= time).at(-1);
     const observed = new Map(frame?.players.map((player) => [player.id, player.values]) ?? []);
     const finals = new Map(extra?.final.map((player) => [player.id, player.values]) ?? []);
@@ -234,6 +239,8 @@ export function createStatsModel(data: MatchData) {
       frameTime: frame?.time ?? null,
       get(player, definition) {
         const [, finalKey, snapshotKey, computed] = definition;
+        if (snapshotKey && unverified.has(snapshotKey))
+          return result(null, definition, RIOT_HASTE_UNVERIFIED);
         const value = values.get(player.id) ?? {},
           snapshot = observed.get(player.id) ?? {},
           final = finals.get(player.id) ?? {};

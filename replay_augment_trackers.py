@@ -6,6 +6,11 @@ import math
 import struct
 from pathlib import Path
 
+from replay_attributes import REVISION as ATTRIBUTE_REVISION
+from replay_attributes import analyze_attributes
+from replay_quests import REVISION as QUEST_REVISION
+from replay_quests import observe_quests
+
 HERE = Path(__file__).resolve().parent
 ASSET = HERE / "assets/replay-augment-trackers-16.23.json"
 PROFILE = json.loads(ASSET.read_text())["tooltip"]
@@ -13,7 +18,11 @@ PROTOCOL = json.loads(ASSET.read_text())
 METADATA_PATH = HERE / "assets/augment-tracker-metadata-16.23.json"
 METADATA = json.loads(METADATA_PATH.read_text())
 REVISION = hashlib.sha256(
-    Path(__file__).read_bytes() + ASSET.read_bytes() + METADATA_PATH.read_bytes()
+    Path(__file__).read_bytes()
+    + ASSET.read_bytes()
+    + METADATA_PATH.read_bytes()
+    + QUEST_REVISION.encode()
+    + ATTRIBUTE_REVISION.encode()
 ).hexdigest()[:20]
 
 
@@ -391,9 +400,9 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
         ]
         return result
     if not any(
-        _counter_bindings(METADATA["augments"].get(str(augment_id)))
+        METADATA["augments"].get(str(augment), {}).get("rootSpellHash") is not None
         for ids in selected.values()
-        for augment_id in ids
+        for augment in ids
     ):
         result["status"] = (
             "partial"
@@ -424,10 +433,15 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
 
     roster = {973: set(), 1214: set()}
     packets = []
+    quest_packets = []
     seen_packets = set()
-    for kind, chunk, time, packet_id, sender, payload in iter_blocks(path, new_format=True):
+    for packet_order, (kind, chunk, time, packet_id, sender, payload) in enumerate(
+        iter_blocks(path, new_format=True)
+    ):
         if kind == 2 and chunk == 1 and packet_id in roster:
             roster[packet_id].add(sender)
+        if packet_id in (304, 1175):
+            quest_packets.append((time, packet_order, kind, packet_id, payload))
         if packet_id in (631, 817, 838):
             identity = (time, packet_id, sender, payload)
             if identity not in seen_packets:
@@ -437,6 +451,14 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
         raise ValueError("Unverified augment entity roster")
     entities = dict(zip(sorted(roster[973]), ordered))
     events = []
+    acquisition_hashes = {
+        (entity, metadata["rootSpellHash"]): augment
+        for entity, participant in entities.items()
+        for augment in selected[participant]
+        if (metadata := METADATA["augments"].get(str(augment)))
+        and metadata.get("rootSpellHash") is not None
+    }
+    acquisitions = {}
     counts = {631: 0, 817: 0, 838: 0}
     for time, order, kind, packet_id, sender, payload in packets:
         if not math.isfinite(time) or time < 0:
@@ -455,6 +477,11 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 if packet_id == 631
                 else decode_buff_remove(payload)
             )
+            if packet_id == 631:
+                augment = acquisition_hashes.get((sender, entry["hash"]))
+                if augment is not None:
+                    key = (entities[sender], augment)
+                    acquisitions[key] = min(time, acquisitions.get(key, time))
             entry["snapshot"] = kind == 2
             events.append(
                 (
@@ -467,6 +494,10 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 )
             )
             counts[packet_id] += 1
+    result["provenance"]["augmentAcquisitions"] = [
+        {"participantId": participant, "augmentId": augment, "firstObservedAt": time}
+        for (participant, augment), time in sorted(acquisitions.items())
+    ]
     # Keyframes may be stored after newer stream events. Timeline order owns state.
     events.sort(key=lambda event: (event[0], event[1]))
     rows = {}
@@ -497,9 +528,21 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
             candidates = hash_to_augments.get((entity, entry["hash"]), [])
             if len(candidates) == 1:
                 augment_id, binding_hash = candidates[0]
-                instance = {"values": {}, "startedAt": time, "ended": False}
+                instance = {"values": {}, "peakValues": {}, "startedAt": time, "ended": False}
                 rows[(entity, augment_id)]["bindings"][binding_hash]["instances"].append(instance)
-                active[key] = {"hash": entry["hash"], "augmentId": augment_id, "instance": instance}
+                active[key] = {
+                    "hash": entry["hash"],
+                    "augmentId": augment_id,
+                    "instance": instance,
+                    "peakIndices": {
+                        counter["index"]
+                        for counter in rows[(entity, augment_id)]["bindings"][binding_hash][
+                            "counters"
+                        ]
+                        if counter.get("aggregation") == "max-observed"
+                        and counter["kind"] == "stat"
+                    },
+                }
         elif operation == "remove":
             if key in active and active[key]["hash"] == entry["hash"]:
                 instance = active[key]["instance"]
@@ -507,12 +550,26 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                     # Same-hash removal at the birth timestamp cannot prove
                     # which instance it names. Retain no ambiguous values.
                     instance["values"] = {}
+                    instance["peakValues"] = {}
                 instance["ended"] = True
                 active.pop(key)
         elif key in active:
             bound = active[key]
             for index, value in entry["values"]:
                 bound["instance"]["values"][index] = (value, time, observation_order)
+                if index in bound["peakIndices"]:
+                    observed = (value, time, observation_order)
+                    prior = bound["instance"]["peakValues"].get(index)
+                    if prior is None or observed > prior:
+                        bound["instance"]["peakValues"][index] = observed
+    additive_quests = {
+        entry["questTracker"]["questId"]
+        for entry in METADATA["augments"].values()
+        if entry.get("questTracker", {}).get("streamMode") == "native-u32-add"
+    }
+    quest_observations, quest_provenance = observe_quests(
+        quest_packets, build=build, additive_quests=additive_quests
+    )
     incomplete = False
     binding_coverage = []
     for entity, participant in entities.items():
@@ -560,6 +617,22 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                     )
                 for counter in binding["counters"]:
                     observed = instance["values"].get(counter["index"]) if instance else None
+                    metric_historical = historical
+                    peak = (
+                        counter.get("aggregation") == "max-observed" and counter["kind"] == "stat"
+                    )
+                    if peak:
+                        candidates = [
+                            (candidate, candidate["peakValues"][counter["index"]])
+                            for candidate in binding["instances"]
+                            if counter["index"] in candidate["peakValues"]
+                        ]
+                        peak_instance, observed = max(
+                            candidates, key=lambda pair: pair[1], default=(None, None)
+                        )
+                        metric_historical = peak_instance is not None and (
+                            peak_instance["ended"] or peak_instance is not binding["instances"][-1]
+                        )
                     metric = {
                         "label": counter["label"],
                         "value": observed[0] if observed else None,
@@ -572,9 +645,11 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                         "_observationOrder": observed[2] if observed else -1,
                         "decimals": counter.get("decimals"),
                         "observationScope": "previous-instance"
-                        if historical
+                        if metric_historical
                         else "current-instance",
                     }
+                    if peak:
+                        metric["aggregation"] = "max-observed"
                     key = (metric["label"], metric["unit"], metric["kind"], metric["scope"])
                     prior = candidates_by_metric.get(key)
                     metric_order = (
@@ -606,7 +681,55 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 row["reason"] = "No recorded value in the verified augment buff lifetime"
             augments.append(row)
         result["players"].append({"participantId": participant, "augments": augments})
+    owners = {participant: owner for owner, participant in enumerate(ordered, 1)}
+    for person in result["players"]:
+        participant = person["participantId"]
+        for row in person["augments"]:
+            tracker = METADATA["augments"].get(str(row["augmentId"]), {}).get("questTracker")
+            if not tracker:
+                continue
+            observed = quest_observations.get((owners[participant], tracker["questId"]))
+            acquired = acquisitions.get((participant, row["augmentId"]))
+            if observed is None or acquired is None or observed["time"] < acquired:
+                continue
+            metric = {
+                **tracker["metric"],
+                "value": observed["value"],
+                "lastObservedAt": observed["time"],
+                "source": "recorded-quest-progress",
+                "sourceQuestId": tracker["questId"],
+                "sourcePacketIndex": observed["packetIndex"],
+                "observationPolicy": observed["policy"],
+                "decimals": 0,
+            }
+            row["metrics"] = [
+                prior
+                for prior in row["metrics"]
+                if (prior["label"], prior["kind"], prior["unit"])
+                != (metric["label"], metric["kind"], metric["unit"])
+            ] + [metric]
+            count = sum(value["value"] is not None for value in row["metrics"])
+            row["status"] = "available" if count == len(row["metrics"]) else "partial"
+            if row["status"] == "available":
+                row.pop("reason", None)
+    incomplete = any(
+        row["status"] not in ("available", "no-tracker")
+        or METADATA["augments"].get(str(row["augmentId"]), {}).get("metadataStatus") != "verified"
+        for person in result["players"]
+        for row in person["augments"]
+    )
     result["status"] = "partial" if incomplete else "available"
+    result["provenance"]["questProgress"] = quest_provenance
+    try:
+        result["nativeAttributes"] = analyze_attributes(path, build, entities=entities)
+    except (ValueError, OSError, struct.error) as error:
+        result["nativeAttributes"] = {
+            "schema": "league-native-attributes/v1",
+            "revision": ATTRIBUTE_REVISION,
+            "status": "unavailable",
+            "observations": [],
+            "provenance": {"source": "recorded-hero-replication", "reason": type(error).__name__},
+        }
     result["provenance"].update(
         {
             "reader": "native-generated-631-817-838",

@@ -39,18 +39,24 @@ class MetadataTests(unittest.TestCase):
         self.assertTrue(all(build.startswith("16.23.") for build in data["builds"]))
         self.assertNotIn("16.15.802.4387", data["builds"])
         self.assertGreaterEqual(len(rows), 270)
-        self.assertEqual(sum(bool(r["counters"]) for r in rows.values()), 106)
+        self.assertEqual(sum(bool(r["counters"]) for r in rows.values()), 107)
         self.assertEqual(
             sum(any(c["kind"].startswith("damage-") for c in r["counters"]) for r in rows.values()),
-            48,
+            49,
         )
         self.assertEqual(rows["1005"]["counters"][0]["label"], "Bonus Healing")
+        self.assertAlmostEqual(rows["1030"]["statConversion"]["coefficient"], 0.3)
+        self.assertEqual(rows["1030"]["statConversion"]["inputStat"], "abilityPower")
+        self.assertEqual(rows["1324"]["statConversion"]["kind"], "bonus-defenses")
+        self.assertEqual(rows["1324"]["statConversion"]["constant"], 25)
+        self.assertAlmostEqual(rows["1324"]["statConversion"]["armorCoefficient"], 0.35)
+        self.assertEqual(rows["1324"]["statConversion"]["allowedMapIds"], [12])
         healing = next(c for c in rows["2007"]["counters"] if c["kind"] == "healing")
         self.assertEqual(healing["variable"], "f5")
         self.assertEqual(healing["unit"], "healing")
         self.assertFalse(any(c["kind"] == "healing" for c in rows["1353"]["counters"]))
         counters = [c for r in rows.values() for c in r["counters"]]
-        self.assertEqual(len(counters), 150)
+        self.assertEqual(len(counters), 151)
         self.assertTrue(any(c["unit"] == "count" and c["label"] == "Stacks" for c in counters))
         self.assertTrue(
             any(c["unit"] == "shielding" and c["label"] == "Bonus Shielding" for c in counters)
@@ -71,6 +77,65 @@ class MetadataTests(unittest.TestCase):
             )
         )
         self.assertNotIn("C:/", json.dumps(data))
+
+    def test_reviewed_quest_requires_identity_and_every_localized_progress_label(self):
+        reviewed = next(
+            row
+            for row in json.loads(
+                (HERE / "desktop/tools/augment_counter_bindings.json").read_text(encoding="utf8")
+            )["questCounters"]
+            if row["augmentId"] == 2102
+        )
+        reference = reviewed["questReference"]
+        definitions = {
+            "augment": {
+                "__type": "AugmentData",
+                "AugmentPlatformId": 2102,
+                "RootSpell": "root",
+                "QuestData": {"Quest": reference},
+            },
+            "root": {"mScriptName": "Augment_PressureCooker"},
+            reference: {
+                "QuestId": "{e4164c81}",
+                "Milestones": [
+                    {"MilestoneDescriptionTra": row["tooltipKey"]} for row in reviewed["milestones"]
+                ],
+            },
+        }
+        source = {"augments": [], "sources": [], "stringTableSha256": "public"}
+        texts = {row["tooltipKey"]: row["expectedCounterLine"] for row in reviewed["milestones"]}
+        binding = module.prepare(source, definitions, texts.get)["augments"]["2102"]["questTracker"]
+        self.assertEqual(binding["questId"], 0xE4164C81)
+        self.assertEqual(binding["metric"]["label"], "Burn Damage Dealt")
+        self.assertEqual(binding["streamMode"], "native-u32-add")
+        texts[reviewed["milestones"][0]["tooltipKey"]] = "Healing: @QuestProgress@"
+        with self.assertRaisesRegex(ValueError, "counter label changed"):
+            module.prepare(source, definitions, texts.get)
+
+    def test_dynamic_pressure_cooker_requires_every_reviewed_stage(self):
+        review = json.loads(
+            (HERE / "desktop/tools/augment_counter_bindings.json").read_text(encoding="utf8")
+        )["dynamicTooltipCounters"][0]
+        source = {"augments": [], "sources": [], "stringTableSha256": "public"}
+        definitions = {
+            "Augment": {
+                "__type": "AugmentData",
+                "AugmentPlatformId": 2102,
+                "AugmentTooltipTra": "Tooltip",
+                "RootSpell": "Spell",
+            },
+            "Spell": {"mScriptName": "Augment_PressureCooker"},
+        }
+        strings = {"Tooltip": review["template"]}
+        strings.update({row["key"]: row["expectedTooltip"] for row in review["variants"]})
+        result = module.prepare(source, definitions, strings.get)["augments"]["2102"]
+        self.assertEqual(result["metadataStatus"], "verified")
+        self.assertEqual([c["variable"] for c in result["counters"]], ["f2"])
+        self.assertEqual(result["counters"][0]["scope"], "champions")
+        self.assertEqual(len(result["dynamicTooltipVariants"]), 4)
+        strings[review["variants"][3]["key"]] = "Quest complete."
+        with self.assertRaisesRegex(ValueError, "dynamic tooltip changed"):
+            module.prepare(source, definitions, strings.get)
 
     def test_declared_index_validation_and_determinism(self):
         variable = {

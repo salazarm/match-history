@@ -1,0 +1,217 @@
+.mo-view-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #51452e;
+  background: #06131c;
+  padding: 3px;
+  gap: 3px;
+  margin: 0 0 14px;
+  border-radius: 4px;
+}
+.mo .mo-view-switch button {
+  padding: 7px 16px;
+  border: 0;
+  background: transparent;
+  color: #a09b8c;
+  border-radius: 2px;
+  font-size: 12px;
+}
+.mo-view-switch button[aria-selected="true"] {
+  color: #f0e6d2;
+  background: #c8aa6e20;
+  box-shadow: inset 0 -2px #c8aa6e;
+}
+.mo-final-intro {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.mo-final-intro p {
+  margin: 0 0 5px;
+  color: #d3cbb9;
+}
+.mo-final-intro small {
+  color: #8f9b9d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.mo-final-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: end;
+  flex: none;
+}
+.mo .mo-final-actions button {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.mo-final-empty {
+  color: #a09b8c;
+  border-left: 2px solid #785a28;
+  padding: 6px 10px;
+}
+.mo-final-source {
+  background: #071923;
+  border-left: 2px solid #c8aa6e;
+  color: #aeb8b7;
+  padding: 8px 10px;
+  min-height: 34px;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.mo-final-scroll {
+  overflow-x: auto;
+  border: 1px solid #243943;
+  max-width: 100%;
+}
+.mo-final-scroll:focus-visible {
+  outline: 2px solid #c8aa6e;
+  outline-offset: 2px;
+}
+.mo-final-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mo-final-table caption {
+  text-align: left;
+  color: #899b9d;
+  font-size: 11px;
+  padding: 9px 12px;
+  caption-side: bottom;
+  white-space: normal;
+}
+.mo-final-table th,
+.mo-final-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #19313b;
+  text-align: right;
+  vertical-align: middle;
+}
+.mo-final-table thead th {
+  background: #091d27;
+  color: #c8aa6e;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  font-weight: 600;
+}
+.mo-final-table thead tr:first-child th[colspan] {
+  text-align: center;
+  text-transform: uppercase;
+  border-bottom-color: #384747;
+}
+.mo-final-table .mo-final-team th {
+  background: #0d242d;
+  color: #54bdcc;
+  text-align: left;
+  padding: 7px 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+}
+.mo-final-table .mo-final-team-200 th {
+  background: #291a25;
+  color: #e4879b;
+}
+.mo-final-table .mo-final-self th,
+.mo-final-table .mo-final-self td {
+  background: #161e21;
+}
+.mo-final-table thead tr:nth-child(2) th {
+  background: #071721;
+  color: #b4b5ab;
+  min-width: 58px;
+}
+.mo-final-table abbr {
+  text-decoration: none;
+  cursor: help;
+}
+.mo-final-table .mo-final-name-heading {
+  text-align: left;
+  min-width: 180px;
+}
+.mo-final-table tbody th[scope="row"] {
+  text-align: left;
+  background: #06151e;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 180px;
+}
+.mo-final-player {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.mo-final-player span {
+  min-width: 0;
+  max-width: 160px;
+}
+.mo-final-player strong,
+.mo-final-player small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mo-final-player strong {
+  font-size: 12px;
+  color: #e0d7c3;
+}
+.mo-final-player small {
+  font-size: 10px;
+  color: #909d9c;
+  margin-top: 2px;
+}
+.mo .mo-final-value {
+  font: inherit;
+  color: #d3cbb9;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
+}
+.mo .mo-final-value:focus-visible {
+  outline: 1px solid #c8aa6e;
+  outline-offset: 3px;
+}
+.mo .mo-final-missing {
+  color: #5e7078;
+}
+.mo-final-table .mo-final-observed {
+  color: #84999b;
+  font-size: 10px;
+  min-width: 78px;
+  white-space: nowrap;
+}
+.mo-final-self .mo-final-player strong,
+.mo-final-self .mo-final-player small {
+  color: #f0e6d2;
+  font-weight: 700;
+}
+.mo-final-table tbody tr:not(.mo-final-team):hover td,
+.mo-final-table tbody tr:not(.mo-final-team):hover th[scope="row"] {
+  background: #10232c;
+}
+@media (max-width: 1100px) {
+  .mo-final-intro {
+    flex-wrap: wrap;
+  }
+  .mo-final-actions {
+    justify-content: start;
+  }
+  .mo-final-table th,
+  .mo-final-table td {
+    padding: 7px 8px;
+  }
+}

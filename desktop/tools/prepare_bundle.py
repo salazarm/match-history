@@ -4,6 +4,7 @@ import hashlib
 import json
 import pathlib
 import shutil
+import subprocess
 import urllib.request
 import zipfile
 
@@ -11,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEST = ROOT / "desktop/build/backend"
 PYTHON_VERSION = "3.14.10"
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
-MODULES = "match_updates advanced_stats adapters augment_damage augment_trackers backfill_augment_trackers replay_augment_trackers backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition runtime_paths server skin_art spikes".split()
+MODULES = "match_updates advanced_stats adapters augment_damage augment_stat_bonuses augment_trackers backfill_augment_trackers replay_augment_trackers replay_quests replay_attributes backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition replay_playback runtime_paths server skin_art spikes".split()
 
 
 def prepare_portraits():
@@ -73,6 +74,8 @@ def public_files():
             "augment-tracker-metadata-16.23.json",
             "replay-augment-trackers-16.23.json",
             "replay-appearance-16.23.json",
+            "replay-attributes-16.23.json",
+            "replay-quests-16.23.json",
             "BeaufortforLOL-Bold.woff",
             "Spiegel-Regular.woff",
             "back-arrow.svg",
@@ -163,6 +166,49 @@ def verify_static_assets(files):
                 raise ValueError("Unbundled loadout icon: " + entry["icon"])
 
 
+def verify_runtime_imports(destination):
+    """Fail packaging when startup imports depend on missing files or local state."""
+    script = r"""
+import importlib, json, os, sys
+root = os.path.normcase(os.getcwd())
+system = os.path.normcase(os.environ.get("SystemRoot", "C:/Windows"))
+def inside(path, parent):
+    try:
+        return os.path.commonpath((os.path.normcase(os.path.abspath(path)), parent)) == parent
+    except ValueError:
+        return False
+def audit(event, args):
+    if event in {"socket.connect", "socket.bind", "socket.getaddrinfo", "subprocess.Popen", "os.system", "os.startfile"}:
+        raise RuntimeError("Bundled startup attempted an external operation: " + event)
+    if event in {"os.mkdir", "os.remove", "os.rename", "os.rmdir", "os.truncate", "os.symlink", "os.link", "os.chmod", "os.utime"}:
+        raise RuntimeError("Bundled startup attempted a filesystem mutation: " + event)
+    if event == "open":
+        path, mode, flags = args
+        if (isinstance(mode, str) and any(value in mode for value in "wax+")) or flags & (os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC):
+            raise RuntimeError("Bundled startup attempted a file write")
+        if isinstance(path, (str, bytes)) and not (inside(path, root) or inside(path, system)):
+            raise RuntimeError("Bundled startup attempted to read outside the runtime")
+sys.addaudithook(audit)
+names = ("server", "replay_augment_trackers", "replay_attributes", "replay_quests", "augment_stat_bonuses", "replay_playback")
+for name in names:
+    module = importlib.import_module(name)
+    if not inside(module.__file__, root):
+        raise RuntimeError("Startup module resolved outside the runtime: " + name)
+print(json.dumps({"modules": list(names), "readerRevision": sys.modules["replay_augment_trackers"].REVISION}))
+"""
+    result = subprocess.run(
+        [str(destination / "python/python.exe"), "-I", "-B", "-c", script],
+        cwd=destination,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode:
+        raise ValueError("Bundled runtime startup import check failed:\n" + result.stderr)
+    print("Verified isolated bundled startup imports: " + result.stdout.strip())
+
+
 def prepare():
     prepare_portraits()
     verify_static_assets(public_files())
@@ -186,6 +232,7 @@ def prepare():
     with zipfile.ZipFile(archive) as zipped:
         zipped.extractall(DEST / "python")
     (DEST / "python/python314._pth").write_text("python314.zip\n.\n..\n", encoding="ascii")
+    verify_runtime_imports(DEST)
     files = {
         p.relative_to(DEST).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(DEST.rglob("*"))

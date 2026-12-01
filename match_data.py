@@ -111,6 +111,7 @@ def match_data(document, root=None):
         "itemTrackers": document.get("analysis", {}).get("itemTrackers"),
         "augmentDamage": document.get("analysis", {}).get("augmentDamage"),
         "augmentTrackers": document.get("analysis", {}).get("augmentTrackers"),
+        "nativeAttributes": document.get("analysis", {}).get("nativeAttributes"),
         "progression": document.get("progression", {}),
         "eliminations": document["eliminations"]["events"],
         "eliminationValidation": document["eliminations"].get("validation", {}),
@@ -137,4 +138,7 @@ def match_data(document, root=None):
             if stats.get("details"):
                 stats["details"] = merge_details(summary.get("details"), stats["details"])
             data["advancedStats"] = stats
+    from augment_stat_bonuses import analyze_stat_bonuses
+
+    data["augmentStatBonuses"] = analyze_stat_bonuses(document, data.get("advancedStats", {}))
     return data

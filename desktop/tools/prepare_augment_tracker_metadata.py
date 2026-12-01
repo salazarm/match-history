@@ -200,6 +200,135 @@ def prepare(declarations, definitions, lookup=None):
         }
         if tooltip and "{{" not in expanded and variables.issubset(counters):
             entry["metadataStatus"] = "verified"
+        for reviewed in review.get("dynamicTooltipCounters", []):
+            if str(reviewed["augmentId"]) != identity or tooltip != reviewed["template"]:
+                continue
+            variants = []
+            for variant in reviewed["variants"]:
+                text = lookup(variant["key"]) if lookup else None
+                plain = re.sub(
+                    r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", text or ""))
+                ).strip()
+                if plain != variant["expectedTooltip"]:
+                    raise ValueError("Reviewed dynamic tooltip changed: " + variant["key"])
+                indices = {
+                    int(match[1]) - 1
+                    for match in re.finditer(r"@f([1-9][0-9]*)(?:\.[0-9]+)?@", text)
+                }
+                if not all(counter["index"] in indices for counter in reviewed["counters"]):
+                    raise ValueError("Counter is not invariant across reviewed tooltip variants")
+                variants.append(variant["key"])
+            entry["counters"] = reviewed["counters"]
+            entry["metadataStatus"] = "verified"
+            entry["dynamicTooltipVariants"] = variants
+            entry["verificationReason"] = (
+                "Same declared counter in every reviewed Riot stage tooltip"
+            )
+        if identity == "1030":
+            spell = root.get("mSpell", {})
+            calculation = spell.get("mSpellCalculations", {}).get("APToHasteConversionCalc")
+            expected = {
+                "mFormulaParts": [
+                    {
+                        "mDataValue": "APToHasteConversion",
+                        "__type": "StatByNamedDataValueCalculationPart",
+                    }
+                ],
+                "__type": "GameCalculation",
+            }
+            summary = lookup(definition.get("DescriptionTra", "")) if lookup else None
+            rates = next(
+                (
+                    value.get("values", [])
+                    for value in spell.get("DataValues", [])
+                    if value.get("name") == "APToHasteConversion"
+                ),
+                [],
+            )
+            if (
+                calculation == expected
+                and rates
+                and len(set(rates)) == 1
+                and summary
+                == "Gain <scaleAbilityHaste>Ability Haste</scaleAbilityHaste> equal to <scaleAP>@APToHasteConversion*100@% Ability Power</scaleAP>."
+            ):
+                entry["statConversion"] = {
+                    "inputStat": "abilityPower",
+                    "outputStat": "abilityHaste",
+                    "coefficient": rates[0],
+                    "calculation": "APToHasteConversionCalc",
+                    "label": "Peak Observed Ability Haste from Ability Power",
+                    "source": "Riot spell calculation and explicit AP conversion description",
+                }
+        if identity == "1324" and root.get("mScriptName") == "Augment_ARAM_ProteinShake":
+            spell = root.get("mSpell", {})
+            expected = {
+                "mFormulaParts": [
+                    {"mDataValue": "InitialHS", "__type": "NamedDataValueCalculationPart"},
+                    {
+                        "mStat": 1,
+                        "mStatFormula": 2,
+                        "mDataValue": "ConversionRate",
+                        "__type": "StatByNamedDataValueCalculationPart",
+                    },
+                    {
+                        "mStat": 6,
+                        "mStatFormula": 2,
+                        "mDataValue": "ConversionRate",
+                        "__type": "StatByNamedDataValueCalculationPart",
+                    },
+                ],
+                "__type": "GameCalculation",
+            }
+            values = {
+                value["name"]: value.get("values", []) for value in spell.get("DataValues", [])
+            }
+            rate, initial = values.get("ConversionRate", []), values.get("InitialHS", [])
+            if (
+                spell.get("mSpellCalculations", {}).get("BonusHSPower") == expected
+                and rate
+                and initial
+                and len(set(rate)) == len(set(initial)) == 1
+            ):
+                entry["statConversion"] = {
+                    "kind": "bonus-defenses",
+                    "constant": initial[0],
+                    "armorCoefficient": rate[0],
+                    "magicResistCoefficient": rate[0],
+                    "calculation": "BonusHSPower",
+                    "allowedMapIds": [12],
+                    "outputStat": "healShieldPower",
+                    "label": "Peak Observed Heal and Shield Power from Bonus Defenses",
+                    "source": "Riot named calculation using verified bonus armor and bonus magic resistance; Kiwi map12 default values, not Cherry override",
+                }
+        for reviewed in review.get("questCounters", []):
+            if reviewed["augmentId"] != int(identity):
+                continue
+            reference = definition.get("QuestData", {}).get("Quest")
+            if reference != reviewed["questReference"]:
+                continue
+            quest = definitions.get(reference, {})
+            if quest.get("QuestId") != "{" + format(reviewed["questId"], "08x") + "}":
+                raise ValueError("Reviewed quest identity changed")
+            milestones = quest.get("Milestones", [])
+            if len(milestones) != len(reviewed["milestones"]):
+                raise ValueError("Reviewed quest milestones changed")
+            for stage, expected in zip(milestones, reviewed["milestones"]):
+                key = stage.get("MilestoneDescriptionTra")
+                text = lookup(key) if lookup and key else None
+                lines = [
+                    html.unescape(re.sub(r"<[^>]+>", "", line)).strip()
+                    for line in re.split(r"<br\s*/?>", text or "")
+                ]
+                if key != expected["tooltipKey"] or expected["expectedCounterLine"] not in lines:
+                    raise ValueError("Reviewed quest counter label changed")
+            entry["questTracker"] = {
+                "questId": reviewed["questId"],
+                "metric": reviewed["metric"],
+                "milestoneTooltipKeys": [stage["tooltipKey"] for stage in reviewed["milestones"]],
+                "streamMode": reviewed["streamMode"],
+                "binding": "AugmentData.QuestData -> ModesQuestData.QuestId and localized QuestProgress",
+            }
         additional = []
         for reference in definition.get("AdditionalSpells", []):
             child = definitions.get(reference, {})
@@ -283,6 +412,7 @@ def main():
     Path(args.output).write_text(
         json.dumps(output, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     print(
         json.dumps(

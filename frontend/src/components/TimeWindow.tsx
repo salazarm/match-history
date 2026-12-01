@@ -1,5 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TimeRange } from "../domain/model";
 import "./TimeWindow.css";
 
@@ -29,7 +29,9 @@ export function TimeWindow({
     part: "from" | "until" | "body";
   } | null>(null);
   const latest = useRef(onChange);
-  latest.current = onChange;
+  useLayoutEffect(() => {
+    latest.current = onChange;
+  }, [onChange]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   function emit(next: TimeRange) {
     pending.current = next;
@@ -149,7 +151,9 @@ export function TimeWindow({
           onPointerCancel={end}
           onLostPointerCapture={end}
           onKeyDown={(e) => key(e, part)}
-        />
+        >
+          <span aria-hidden="true">{part === "from" ? "‹" : "›"}</span>
+        </button>
       ))}
     </fieldset>
   );

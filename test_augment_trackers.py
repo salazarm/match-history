@@ -75,6 +75,21 @@ class TrackerTests(unittest.TestCase):
         augment_trackers.attach_recorded_trackers(self.doc, self.raw)
         self.assertEqual(len(self.calls), 3)
 
+    def test_native_attribute_payload_is_separate_and_invalid_source_clears_it(self):
+        original = self.native.extract_replay_augment_trackers
+        attributes = {"schema": "league-native-attributes/v1", "observations": []}
+
+        def extract(*args, **kwargs):
+            return {**original(*args, **kwargs), "nativeAttributes": attributes}
+
+        self.native.extract_replay_augment_trackers = extract
+        result = augment_trackers.attach_recorded_trackers(self.doc, self.raw)
+        self.assertNotIn("nativeAttributes", result)
+        self.assertIs(self.doc["analysis"]["nativeAttributes"], attributes)
+        self.raw.write_bytes(b"wrong replay")
+        augment_trackers.attach_recorded_trackers(self.doc, self.raw)
+        self.assertNotIn("nativeAttributes", self.doc["analysis"])
+
     def test_wrong_raw_cannot_use_cached_values(self):
         augment_trackers.attach_recorded_trackers(self.doc, self.raw)
         self.raw.write_bytes(b"wrong replay")

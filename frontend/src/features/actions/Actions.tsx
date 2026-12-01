@@ -3,6 +3,7 @@ import { Portrait } from "../../components/Portrait";
 import { clampWindow, TimeWindow } from "../../components/TimeWindow";
 import { clock, number, playerColor } from "../../domain/format";
 import type { MatchData, TimeRange } from "../../domain/model";
+import { indexPixels, nearestPixel, type PixelIndex } from "./hitTest";
 import "./actions.css";
 
 type Kind = "attack" | "spell" | "unknown";
@@ -36,7 +37,7 @@ export function Actions({
     [width, setWidth] = useState(800);
   const canvas = useRef<HTMLCanvasElement>(null),
     host = useRef<HTMLDivElement>(null),
-    buckets = useRef<Bucket[]>([]),
+    pixels = useRef<PixelIndex<Bucket>>(new Map()),
     drag = useRef<{ x: number; range: TimeRange } | null>(null),
     pointerFrame = useRef(0);
   const windowRange = range || local,
@@ -128,8 +129,9 @@ export function Actions({
       bucket.hits.push(hit);
       bins.set(key, bucket);
     }
-    buckets.current = [...bins.values()];
-    for (const bucket of buckets.current) {
+    const buckets = [...bins.values()];
+    pixels.current = indexPixels(buckets);
+    for (const bucket of buckets) {
       const hit = bucket.hits[0];
       if (!hit) continue;
       context.fillStyle = inks[hit.kind];
@@ -291,15 +293,7 @@ export function Actions({
               }
               cancelAnimationFrame(pointerFrame.current);
               pointerFrame.current = requestAnimationFrame(() => {
-                const nearby = buckets.current
-                  .filter(
-                    (b) =>
-                      Math.abs(b.x - (x - rect.left)) < 7 && Math.abs(b.y - (y - rect.top)) < 8,
-                  )
-                  .sort(
-                    (a, b) => Math.abs(a.x - (x - rect.left)) - Math.abs(b.x - (x - rect.left)),
-                  );
-                const bucket = nearby[0];
+                const bucket = nearestPixel(pixels.current, x - rect.left, y - rect.top);
                 setHover(bucket ? { bucket, x: x - rect.left, y: y - rect.top } : null);
               });
             }}

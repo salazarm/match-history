@@ -14,9 +14,9 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
 
     def extract(self, sequence, selected=(1048,), *, unsupported=False):
         packets = [(2, 1, 0, packet, self.entity, b"") for packet in (973, 1214)]
-        maps = {631: {}, 817: {}, 838: {}}
+        maps = {631: {}, 817: {}, 838: {}, 304: {}, 1175: {}}
         for index, (time, packet, entry, kind) in enumerate(sequence):
-            payload = str(index).encode()
+            payload = entry if packet in (304, 1175) else str(index).encode()
             maps[packet][payload] = entry
             packets.append((kind, 1, time, packet, 0 if packet == 817 else self.entity, payload))
         with (
@@ -55,6 +55,88 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
 
     def metric(self, result):
         return result["players"][0]["augments"][0]["metrics"][0]
+
+    def test_native_attribute_failure_preserves_buff_counter(self):
+        with patch.object(
+            trackers, "analyze_attributes", side_effect=ValueError("unsupported attribute frame")
+        ):
+            result = self.extract([(10, 631, self.add(), 1), (11, 817, self.value(100), 1)])
+        self.assertEqual(self.metric(result)["value"], 100)
+        self.assertEqual(result["nativeAttributes"]["status"], "unavailable")
+
+    def test_quest_progress_has_real_source_and_owner_binding(self):
+        from replay_quests import PROFILE
+
+        fixture = json.loads(
+            (Path(__file__).parent / "fixtures/quest-progress-packets-16.23.json").read_text(
+                encoding="utf8"
+            )
+        )
+        original = bytes.fromhex(fixture["snapshot"])
+        payload = original[:-1] + bytes([PROFILE["ownerBytes"].index(1)])
+        result = self.extract(
+            [(10, 631, self.add(hash=11395282), 1), (11, 1175, payload, 2)], selected=(2102,)
+        )
+        metric = self.metric(result)
+        self.assertEqual(metric["value"], 100)
+        self.assertEqual(metric["source"], "recorded-quest-progress")
+        self.assertEqual(metric["sourceQuestId"], 0xE4164C81)
+        self.assertNotIn("variableIndex", metric)
+        result = self.extract(
+            [(10, 631, self.add(hash=11395282), 1), (11, 1175, original, 2)], selected=(2102,)
+        )
+        self.assertIsNone(self.metric(result)["value"])
+
+    def test_malformed_quest_packet_preserves_unrelated_buff_counter(self):
+        result = self.extract(
+            [(10, 631, self.add(), 1), (11, 817, self.value(100), 1), (12, 304, b"", 1)]
+        )
+        self.assertEqual(self.metric(result)["value"], 100)
+        self.assertEqual(result["provenance"]["questProgress"]["status"], "partial")
+
+    def test_explicit_conversion_stat_peaks_do_not_reset_with_buff(self):
+        identity = trackers.METADATA["augments"]["2018"]["rootSpellHash"]
+        high = {**self.value(0), "values": [[0, 100]]}
+        zero = {**self.value(0), "values": [[0, 0]]}
+        result = self.extract(
+            [
+                (10, 631, self.add(hash=identity), 1),
+                (11, 817, high, 1),
+                (12, 817, zero, 1),
+                (13, 631, self.add(hash=identity), 1),
+                (14, 817, zero, 1),
+            ],
+            selected=(2018,),
+        )
+        metric = self.metric(result)
+        self.assertEqual(metric["value"], 100)
+        self.assertEqual(metric["lastObservedAt"], 11)
+        self.assertEqual(metric["aggregation"], "max-observed")
+        self.assertTrue(metric["label"].startswith("Peak Observed"))
+        self.assertEqual(metric["observationScope"], "previous-instance")
+
+    def test_ambiguous_removal_discards_conversion_peak(self):
+        identity = trackers.METADATA["augments"]["2018"]["rootSpellHash"]
+        result = self.extract(
+            [
+                (10, 631, self.add(hash=identity), 1),
+                (10, 817, {**self.value(0), "values": [[0, 100]]}, 1),
+                (10, 838, {"hash": identity, "slot": 19}, 1),
+            ],
+            selected=(2018,),
+        )
+        self.assertIsNone(self.metric(result)["value"])
+
+    def test_acquisition_observation_exists_without_declared_counter(self):
+        result = self.extract(
+            [(75, 631, self.add(hash=120207409), 1), (120, 631, self.add(hash=120207409), 2)],
+            selected=(1030,),
+        )
+        self.assertEqual(
+            result["provenance"]["augmentAcquisitions"],
+            [{"participantId": 1, "augmentId": 1030, "firstObservedAt": 75}],
+        )
+        self.assertEqual(result["players"][0]["augments"][0]["metrics"], [])
 
     def test_real_anonymous_wire_decoders_and_truncations(self):
         fixture = json.loads(
@@ -269,14 +351,14 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
 
     def test_unique_champion_roster_fallback_for_lossy_footer_name(self):
         footer = json.dumps(
-            {"statsJson": [{"TEAM": "100", "SKIN": "Lux", "RIOT_ID_GAME_NAME": "Pl�yer"}]}
+            {"statsJson": [{"TEAM": "100", "SKIN": "Lux", "RIOT_ID_GAME_NAME": "PlÃ¯Â¿Â½yer"}]}
         ).encode()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "public.rofl"
             path.write_bytes(footer + struct.pack("<I", len(footer)))
             self.assertEqual(
                 trackers._footer_identity_order(
-                    path, [{**self.person, "id": 42, "summonerName": "Pläyer"}]
+                    path, [{**self.person, "id": 42, "summonerName": "PlÃƒÂ¤yer"}]
                 ),
                 [42],
             )

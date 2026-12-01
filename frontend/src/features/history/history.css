@@ -66,15 +66,15 @@
   gap: 20px;
   padding: 16px 20px;
   margin-bottom: 12px;
-  background: #06151e;
+  background: #05202a55;
   border-left: 4px solid #34434b;
 }
 .history-victory {
-  border-color: #16829a;
+  border-color: #156478;
 }
 .history-defeat {
-  border-color: #994458;
-  background: #15111a;
+  border-color: #873b4b;
+  background: #27121e55;
 }
 .history-result {
   display: flex;
@@ -86,10 +86,10 @@
   text-transform: uppercase;
   letter-spacing: 1.5px;
   font-size: 20px;
-  color: #55c2ce;
+  color: #4ab6c9;
 }
 .history-defeat .history-result > strong {
-  color: #ef7892;
+  color: #e36a80;
 }
 .history-result > span {
   font-size: 14px;
@@ -97,7 +97,7 @@
 }
 .history-result small {
   font-size: 11px;
-  color: #858e8d;
+  color: #7d8581;
   line-height: 1.4;
 }
 .history-teams {
@@ -116,11 +116,11 @@
 .history-team-heading > span {
   text-transform: uppercase;
   letter-spacing: 1.5px;
-  color: #00b8cc;
+  color: #1db1c4;
   font-weight: 700;
 }
 .history-team:last-child .history-team-heading > span {
-  color: #ff4166;
+  color: #f0204a;
 }
 .history-team-heading > small {
   text-align: right;
@@ -140,7 +140,7 @@
   text-overflow: ellipsis;
 }
 .history-self {
-  background: #c8aa6e13;
+  background: #c8aa6e16;
   color: #f0e6d2;
   font-weight: 700;
 }
@@ -204,7 +204,7 @@
 }
 .history-row-actions > small {
   font-size: 11px;
-  color: #858e8d;
+  color: #7d8581;
 }
 .history-row-actions > button {
   font-size: 11px;

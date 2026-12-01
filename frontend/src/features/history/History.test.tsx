@@ -140,6 +140,15 @@ describe("history", () => {
       "/matches/NA1_1.html",
     );
   });
+  it("does not restore stale scroll during a toolbar update before the scroll frame persists", () => {
+    const view = mount(),
+      list = view.container.querySelector(".history-list");
+    if (!(list instanceof HTMLElement)) throw Error("Missing list");
+    list.scrollTop = 120;
+    fireEvent.scroll(list);
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(list.scrollTop).toBe(120);
+  });
   it("keeps the list DOM and scroll position when progress changes", () => {
     const view = mount(),
       list = view.container.querySelector(".history-list");

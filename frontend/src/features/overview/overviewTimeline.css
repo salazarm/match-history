@@ -1,0 +1,31 @@
+.overview-timeline {
+  margin: 0 0 18px;
+  padding: 12px 14px 8px;
+  border: 1px solid #263d47;
+  background: #06151f;
+}
+.overview-timeline-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  margin-bottom: 7px;
+}
+.overview-timeline-heading strong {
+  color: #f0e6d2;
+  min-width: 54px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-timeline-heading > span {
+  color: #a09b8c;
+  font-size: 12px;
+}
+.overview-timeline-heading > button {
+  margin-left: auto;
+}
+.overview-timeline-evidence {
+  color: #889b9b;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 8px 0 0;
+}

@@ -52,14 +52,12 @@ function AnalyzeButton({ matchId }: { matchId: string }) {
       disabled={busy}
       onClick={async () => {
         setPending(true);
-        try {
-          await requestAnalysis(matchId);
-          notify("Download and analysis queued");
-        } catch (error) {
-          notify(error instanceof Error ? error.message : "Could not queue analysis");
-        } finally {
-          setPending(false);
-        }
+        await requestAnalysis(matchId)
+          .then(() => notify("Download and analysis queued"))
+          .catch((error: unknown) =>
+            notify(error instanceof Error ? error.message : "Could not queue analysis"),
+          )
+          .finally(() => setPending(false));
       }}
     >
       {busy ? "Processing…" : "Download & analyze"}
@@ -205,22 +203,25 @@ export function History() {
       if (activeWarms.current >= 2)
         await new Promise<void>((resolve) => waitingWarms.current.push(resolve));
       else activeWarms.current++;
-      try {
-        await client.prefetchQuery({
+      await client
+        .prefetchQuery({
           queryKey: matchKey(id),
           queryFn: () => getMatch(id),
           staleTime: Infinity,
+        })
+        .then(async () => {
+          const data = client.getQueryData<MatchData>(matchKey(id));
+          if (data && catalog.data) await warmMatch(data, catalog.data);
+          else warmed.current.delete(id);
+        })
+        .catch(() => {
+          warmed.current.delete(id);
+        })
+        .finally(() => {
+          const next = waitingWarms.current.shift();
+          if (next) next();
+          else activeWarms.current--;
         });
-        const data = client.getQueryData<MatchData>(matchKey(id));
-        if (data && catalog.data) await warmMatch(data, catalog.data);
-        else warmed.current.delete(id);
-      } catch {
-        warmed.current.delete(id);
-      } finally {
-        const next = waitingWarms.current.shift();
-        if (next) next();
-        else activeWarms.current--;
-      }
     },
     [client, catalog.data],
   );
@@ -230,7 +231,8 @@ export function History() {
     const timer = setTimeout(() => {
       async function worker() {
         while (!cancelled && next < rows.length) {
-          const row = rows[next++];
+          const row = rows[next];
+          next += 1;
           if (row) await warm(row.matchId);
         }
       }
@@ -242,9 +244,10 @@ export function History() {
       clearTimeout(timer);
     };
   }, [rows, warm]);
+  const loaded = !!query.data;
   useLayoutEffect(() => {
-    if (list.current) list.current.scrollTop = useUiStore.getState().history.scroll;
-  });
+    if (loaded && list.current) list.current.scrollTop = useUiStore.getState().history.scroll;
+  }, [loaded]);
   useEffect(() => {
     const element = list.current;
     return () => {
@@ -267,28 +270,35 @@ export function History() {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
-  const select = (change: Partial<HistoryFilters>) => update({ ...change, page: 0, scroll: 0 });
+  const select = (change: Partial<HistoryFilters>) => {
+    update({ ...change, page: 0, scroll: 0 });
+    if (list.current) list.current.scrollTop = 0;
+  };
+  const changePage = (next: number) => {
+    update({ page: next, scroll: 0 });
+    if (list.current) list.current.scrollTop = 0;
+  };
   async function refresh() {
     if (syncing) return;
     setSyncing(true);
-    try {
-      const result = await syncHistory();
-      await query.refetch();
-      const added = result.addedIds?.length || 0,
-        changed = result.changedIds?.length || 0;
-      const message =
-        added || changed
-          ? `History updated · ${added} new ${added === 1 ? "game" : "games"} · ${changed} refreshed`
-          : "Checked League · no new games or summary changes";
-      setFeedback(message);
-      notify(message);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "History could not be refreshed";
-      setFeedback(message);
-      notify(message);
-    } finally {
-      setSyncing(false);
-    }
+    await syncHistory()
+      .then(async (result) => {
+        await query.refetch();
+        const added = result.addedIds?.length || 0,
+          changed = result.changedIds?.length || 0;
+        const message =
+          added || changed
+            ? `History updated · ${added} new ${added === 1 ? "game" : "games"} · ${changed} refreshed`
+            : "Checked League · no new games or summary changes";
+        setFeedback(message);
+        notify(message);
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "History could not be refreshed";
+        setFeedback(message);
+        notify(message);
+      })
+      .finally(() => setSyncing(false));
   }
   const modes = [
     ...new Set(
@@ -336,7 +346,7 @@ export function History() {
             type="button"
             aria-label="Previous page"
             disabled={page === 0}
-            onClick={() => update({ page: page - 1, scroll: 0 })}
+            onClick={() => changePage(page - 1)}
           >
             ‹
           </button>
@@ -347,7 +357,7 @@ export function History() {
             type="button"
             aria-label="Next page"
             disabled={page >= pageCount - 1}
-            onClick={() => update({ page: page + 1, scroll: 0 })}
+            onClick={() => changePage(page + 1)}
           >
             ›
           </button>

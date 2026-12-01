@@ -4,15 +4,15 @@
   min-inline-size: 0;
   position: relative;
   height: 30px;
-  margin: 4px 12px;
+  margin: 4px 10px 8px;
   touch-action: none;
-  background: linear-gradient(transparent 13px, #253a43 13px, #253a43 17px, transparent 17px);
+  background: linear-gradient(transparent 12px, #263d47 12px, #263d47 18px, transparent 18px);
 }
 .time-window-body {
   position: absolute;
   top: 6px;
   height: 18px;
-  background: #c8aa6e50;
+  background: #c8aa6e38;
   border: 1px solid #c8aa6e;
   cursor: grab;
   min-width: 2px;
@@ -20,19 +20,27 @@
 .time-window-body:active {
   cursor: grabbing;
 }
-.time-window-handle {
+.time-window .time-window-handle {
   position: absolute;
-  top: 3px;
-  width: 12px;
-  height: 24px;
+  top: 0;
+  width: 18px;
+  height: 30px;
   padding: 0;
   transform: translateX(-50%);
   border: 1px solid #c8aa6e;
-  background: #c8aa6e;
+  background: #132a35;
+  color: #f0e6d2;
+  font: 18px / 1 sans-serif;
+  z-index: 1;
   cursor: ew-resize;
-  border-radius: 3px;
+  border-radius: 0;
 }
-.time-window :focus-visible {
-  outline: 2px solid #0ac8b9;
-  outline-offset: 3px;
+.time-window :focus-visible,
+.time-window .time-window-handle:focus-visible {
+  outline: 2px solid #f0e6d2;
+  outline-offset: 2px;
+}
+
+.time-window .time-window-handle:active {
+  transform: translateX(-50%);
 }

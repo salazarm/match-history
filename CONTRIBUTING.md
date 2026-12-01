@@ -56,6 +56,20 @@ Add tests for observable behavior or a bug's failure mode. Exercise changed UI
 flows in the real renderer as well as in tests. Preserve keyboard access, reduced
 motion, scroll position, and match-history filters when updating the interface.
 
+## Rendering performance
+
+The pinned React Compiler runs for application components and hooks in development,
+tests, and release builds. `pnpm build` emits `renderer/react-compiler-report.json`
+with successful functions and memoization slots. The build fails on compiler skips,
+errors, or an unvisited UI module. Keep that coverage gate enabled; do not silence
+failures with an opt-out directive. The class error boundary uses `PureComponent`.
+
+Keep Zustand subscriptions narrow and server data in TanStack Query. Compiler
+memoization does not eliminate work when inputs actually change: index large event
+collections before hover/scrub handlers, and reuse those indexes by data revision.
+Existing behavior tests cover progress isolation, scroll preservation, and indexed
+hit-test equivalence. Preserve those checks when changing interactions.
+
 ## Replay and cache changes
 
 - Publish normalized match documents through `library.publish_match()`.

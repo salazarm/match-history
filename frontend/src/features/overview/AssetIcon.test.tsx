@@ -47,6 +47,124 @@ const fixture = () =>
     },
   });
 describe("loadout effect tooltips", () => {
+  it("renders the native quest counter with its actual source rather than an inferred effect total", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentTrackers: {
+        status: "available",
+        players: [
+          {
+            participantId: 1,
+            augments: [
+              {
+                augmentId: 2102,
+                status: "available",
+                metrics: [
+                  {
+                    label: "Burn Damage Dealt",
+                    value: 7905,
+                    unit: "damage",
+                    kind: "damage-dealt",
+                    source: "recorded-quest-progress",
+                    sourceQuestId: 3826666625,
+                    lastObservedAt: 90,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(assetStatistics(data, "augments", 2102, 1)[0]).toMatchObject({
+      label: "Burn Damage Dealt",
+      value: "7,905",
+    });
+    expect(assetStatistics(data, "augments", 2102, 1)[0]?.detail).toContain(
+      "Recorded quest progress",
+    );
+  });
+  it("formats Protein Shake's native-defense peak as a percentage", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentStatBonuses: {
+        schema: "league-augment-stat-bonuses/v1",
+        revision: "one",
+        status: "partial",
+        meaning: "observed",
+        players: [
+          {
+            participantId: 1,
+            augmentId: 1324,
+            metrics: [
+              {
+                label: "Peak observed heal and shield power",
+                value: 136.4749947,
+                unit: "percent",
+                stat: "healShieldPower",
+                observedAt: 90,
+                acquiredAt: 30,
+                sampleCount: 20,
+                source: "calculated-from-recorded-replay-attributes",
+                formula: {
+                  kind: "bonus-defenses",
+                  constant: 25,
+                  armorCoefficient: 0.35,
+                  magicResistCoefficient: 0.35,
+                  calculation: "BonusHSPower",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const metric = assetStatistics(data, "augments", 1324, 1)[0];
+    expect(metric?.value).toBe("136.47%");
+    expect(metric?.detail).toContain("20 replay updates after acquisition");
+  });
+
+  it("shows a sampled peak bonus with calculated provenance instead of labeling it a recorded counter", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentStatBonuses: {
+        schema: "league-augment-stat-bonuses/v1",
+        revision: "one",
+        status: "partial",
+        meaning: "Peak among recorded post-acquisition snapshots",
+        players: [
+          {
+            participantId: 1,
+            augmentId: 1030,
+            metrics: [
+              {
+                label: "Peak observed ability haste from ability power",
+                value: 221.7,
+                unit: "number",
+                stat: "abilityHaste",
+                observedAt: 90,
+                acquiredAt: 30,
+                sampleCount: 6,
+                source: "calculated-from-recorded-snapshots",
+                formula: {
+                  inputStat: "abilityPower",
+                  coefficient: 0.3,
+                  calculation: "APToHasteConversionCalc",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const metrics = assetStatistics(data, "augments", 1030, 1);
+    expect(metrics).toHaveLength(1);
+    expect(metrics[0]?.value).toBe("221.7");
+    expect(metrics[0]?.detail).toContain("Calculated peak observed at 1:30");
+    expect(metrics[0]?.detail).toContain("6 recorded observations after acquisition");
+    expect(assetStatistics(data, "augments", 1030, 2)).toEqual([]);
+  });
+
   it("shows all observed numeric effects including zero and hides unavailable counters", () => {
     const statistics = assetStatistics(fixture(), "items", 1, 1);
     expect(statistics.map((item) => item.label)).toEqual(["Healing", "Shielding"]);

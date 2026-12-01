@@ -32,6 +32,7 @@ type State = {
   toasts: Toast[];
   ensureSession: (id: string, duration: number, players: number[]) => void;
   updateSession: (id: string, change: Partial<MatchView>) => void;
+  resetSession: (id: string) => void;
   updateHistory: (change: Partial<HistoryView>) => void;
   setProgress: (id: string, value: Progress | null) => void;
   notify: (message: string) => void;
@@ -76,6 +77,13 @@ export const useUiStore = create<State>()(
           return session
             ? { sessions: { ...state.sessions, [id]: { ...session, ...change } } }
             : state;
+        }),
+      resetSession: (id) =>
+        set((state) => {
+          if (!state.sessions[id]) return state;
+          const sessions = { ...state.sessions };
+          delete sessions[id];
+          return { sessions };
         }),
       updateHistory: (change) => set((state) => ({ history: { ...state.history, ...change } })),
       setProgress: (id, value) => {

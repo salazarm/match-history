@@ -4,6 +4,7 @@ Read `CONTRIBUTING.md` and `docs/architecture.md` before changing ownership boun
 
 ## Application boundaries
 
+- Keep the React Compiler enabled and the build coverage gate passing with zero skipped UI components. Do not bypass it with opt-out directives.
 - React in `frontend/` owns the shared browser and Electron interface. Do not introduce legacy DOM renderers or a second desktop UI.
 - Validate external payloads in the API/domain boundary and derive TypeScript types from schemas. Keep components typed and use exhaustive variants.
 - TanStack Query owns server data. Zustand owns local view preferences through narrow selectors; avoid duplicating server data or subscribing whole screens to progress.

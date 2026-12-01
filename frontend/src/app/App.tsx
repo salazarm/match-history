@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
-  Component,
   type ErrorInfo,
+  PureComponent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -11,11 +10,10 @@ import {
 } from "react";
 import { Link, Route, Routes, useLocation, useParams } from "react-router";
 import { reportError, requestAnalysis } from "../api/client";
-import { matchKey, useImportEvents, useMatch } from "../api/resources";
+import { useImportEvents, useMatch } from "../api/resources";
 import { ProgressIndicator } from "../components/ProgressIndicator";
 import { Toasts } from "../components/Toasts";
-import { clock, patchLabel } from "../domain/format";
-import { type MatchData, MatchIdSchema } from "../domain/model";
+import { MatchIdSchema } from "../domain/model";
 import { Actions } from "../features/actions/Actions";
 import { Graphs } from "../features/graphs/Graphs";
 import { History } from "../features/history/History";
@@ -23,10 +21,11 @@ import { KillMap } from "../features/killmap/KillMap";
 import { Overview } from "../features/overview/Overview";
 import { Spikes } from "../features/spikes/Spikes";
 import { Stats } from "../features/stats/Stats";
+import { MatchHeader } from "./MatchHeader";
 import { type MatchTab, useUiStore } from "./store";
 import "./app.css";
 
-class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+class ErrorBoundary extends PureComponent<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -48,53 +47,6 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     return this.props.children;
   }
 }
-function Header() {
-  const location = useLocation();
-  const match = location.pathname.match(/^\/matches\/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})\.html$/);
-  const id = match?.[1];
-  const query = useQuery<MatchData>({ queryKey: matchKey(id ?? ""), enabled: false });
-  const data = query.data;
-  return (
-    <header className="app-header" data-testid="app-header">
-      <Link
-        className="app-emblem"
-        to="/history.html"
-        aria-label={id ? "Back to match history" : "Match history"}
-      >
-        <img
-          src={id ? "/assets/back-arrow.svg" : "/assets/app-icon.svg"}
-          width="76"
-          height="76"
-          alt=""
-        />
-        {id && <span>HISTORY</span>}
-      </Link>
-      <div className="app-heading">
-        <h1>{id ? "MATCH ANALYSIS" : "MATCH HISTORY"}</h1>
-        {data && id && (
-          <p
-            className={
-              data.result === "victory"
-                ? "outcome-victory"
-                : data.result === "defeat"
-                  ? "outcome-defeat"
-                  : ""
-            }
-          >
-            {data.result?.toUpperCase() ?? "MATCH"} · {clock(data.duration)} ·{" "}
-            {patchLabel(data.version)}
-          </p>
-        )}
-      </div>
-      {id && (
-        <div className="app-match-source">
-          <strong>LOCAL REPLAY</strong>
-          <span>{data?.file ?? `${id.replace("_", "-")}.rofl`}</span>
-        </div>
-      )}
-    </header>
-  );
-}
 const tabs: [MatchTab, string][] = [
   ["overview", "OVERVIEW"],
   ["graphs", "GRAPHS"],
@@ -105,26 +57,25 @@ const tabs: [MatchTab, string][] = [
 ];
 function MatchPage({ id }: { id: string }) {
   const query = useMatch(id);
-  const requestedTab =
-    tabs.find(([key]) => key === window.location.hash.slice(1))?.[0] ?? "overview";
-  const tab = useUiStore((state) => state.sessions[id]?.tab ?? requestedTab);
+  const tab = useUiStore((state) => state.sessions[id]?.tab ?? "overview");
   const [visited, setVisited] = useState<MatchTab[]>([tab]);
   const content = useRef<HTMLDivElement>(null);
-  const initialized = useRef(false);
   const loaded = !!query.data;
   useEffect(() => {
     const data = query.data;
     if (!data) return;
+    const existing = useUiStore.getState().sessions[id];
     useUiStore.getState().ensureSession(
       id,
       data.duration,
       data.players.map((player) => player.id),
     );
-    const hash = window.location.hash.slice(1),
-      selected = tabs.find(([key]) => key === hash);
-    if (!initialized.current && selected)
-      useUiStore.getState().updateSession(id, { tab: selected[0] });
-    initialized.current = true;
+    if (!existing && window.location.hash)
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
   }, [id, query.data]);
   useEffect(() => {
     setVisited((previous) => (previous.includes(tab) ? previous : [...previous, tab]));
@@ -163,10 +114,12 @@ function MatchPage({ id }: { id: string }) {
     );
   const data = query.data;
   if (!data) return null;
-  const inspect = (participantId: number, from = 0, until = data.duration) => {
-    useUiStore
-      .getState()
-      .updateSession(id, { tab: "graphs", enabled: [participantId], range: { from, until } });
+  const inspect = (participantId: number, from = 0, until?: number) => {
+    useUiStore.getState().updateSession(id, {
+      tab: "graphs",
+      enabled: [participantId],
+      range: { from, until: until ?? data.duration },
+    });
   };
   const analyze = async () => {
     try {
@@ -264,14 +217,6 @@ function MatchPage({ id }: { id: string }) {
             </div>
           </Activity>
         )}
-        <footer className="data-quality">
-          <strong>DATA QUALITY</strong>{" "}
-          {data.events.length
-            ? `${data.events.length.toLocaleString()} damage events`
-            : `${data.damageSamples.length.toLocaleString()} damage observations`}{" "}
-          · {data.players.filter((player) => Math.floor(player.decoded) === player.expected).length}
-          /{data.players.length} damage totals verified.
-        </footer>
       </div>
     </section>
   );
@@ -290,10 +235,20 @@ function MatchRoute() {
 }
 export function App() {
   useImportEvents();
+  const { pathname } = useLocation();
+  const previousMatch = useRef<string | null>(null);
+  useEffect(() => {
+    const route = /^\/matches\/(.+)\.html$/.exec(pathname);
+    const parsed = MatchIdSchema.safeParse(route?.[1]);
+    const current = parsed.success ? parsed.data : null;
+    if (previousMatch.current && previousMatch.current !== current)
+      useUiStore.getState().resetSession(previousMatch.current);
+    previousMatch.current = current;
+  }, [pathname]);
   return (
     <ErrorBoundary>
       <div className="app-shell">
-        <Header />
+        <MatchHeader />
         <main className="app-main">
           <Routes>
             <Route path="/" element={<History />} />

@@ -1,0 +1,24 @@
+{
+  "provenance": "Synthetic public Pressure Cooker quest identity, owner index3 and progress100; no replay data, summoner or account identities. Native1175 deserializer independently confirms all values.",
+  "snapshot": "01b5010632a22d2414a93efd",
+  "delta": "010a3133a80fcbfd",
+  "expectedDelta": {
+    "owner": 3,
+    "questId": 3826666625,
+    "delta": 10
+  },
+  "expected": [
+    {
+      "owner": 3,
+      "quests": [
+        {
+          "questId": 3826666625,
+          "progress": 100,
+          "state": 0,
+          "flag": false
+        }
+      ]
+    }
+  ],
+  "nativeArtifactSha256": "de6db1683eb61358d0aaf9fac44ef722850a927263eae7f68212add8621a500e"
+}

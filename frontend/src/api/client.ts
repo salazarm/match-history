@@ -40,6 +40,12 @@ export const requestAnalysis = (matchId: string) =>
   request(`/api/matches/${encodeURIComponent(matchId)}/analyze`, z.looseObject({}), {
     method: "POST",
   });
+export const playSavedReplay = (matchId: string) =>
+  request(
+    `/api/matches/${encodeURIComponent(matchId)}/play`,
+    z.object({ status: z.literal("launch_requested"), message: z.string() }),
+    { method: "POST" },
+  );
 export const syncHistory = () =>
   request(
     "/api/sync",

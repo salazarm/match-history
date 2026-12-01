@@ -14,8 +14,9 @@ import {
   ksAt,
   type Point,
 } from "../../domain/analysis";
-import { clock, number, playerColor, summonerName } from "../../domain/format";
+import { clock, number, playerColor, summonerName, teamColor } from "../../domain/format";
 import type { MatchData, TimeRange } from "../../domain/model";
+import { type IntervalTargetIndex, indexIntervalTargets, intervalTargets } from "./intervalTargets";
 import "./graphs.css";
 
 const metrics: [GraphMetric, string][] = [
@@ -260,6 +261,10 @@ const Readout = memo(function Readout({
       value: observedValue(curves.find((curve) => curve.id === player.id)?.points, time),
     }))
     .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity));
+  const targetIndex = useMemo<IntervalTargetIndex>(
+    () => (data.damageSamples.length ? new Map() : indexIntervalTargets(data.events, interval)),
+    [data.events, data.damageSamples.length, interval],
+  );
   const events = data.eliminations.filter(
     (event) => Math.floor(event.time / 30) === Math.floor(time / 30),
   );
@@ -275,20 +280,10 @@ const Readout = memo(function Readout({
       <div className="readout-body">
         <div className="readout-players">
           {values.map(({ player, value }) => {
-            const victims = new Map<number, number>();
-            if (metric === "interval" && !data.damageSamples.length)
-              for (const [when, source, target, amount] of data.events)
-                if (
-                  source === player.id &&
-                  when >=
-                    Math.floor(Math.min(time, Math.max(0, data.duration - 0.001)) / interval) *
-                      interval &&
-                  when <
-                    (Math.floor(Math.min(time, Math.max(0, data.duration - 0.001)) / interval) +
-                      1) *
-                      interval
-                )
-                  victims.set(target, (victims.get(target) ?? 0) + amount);
+            const victims =
+              metric === "interval"
+                ? intervalTargets(targetIndex, player.id, time, data.duration, interval)
+                : new Map<number, number>();
             return (
               <div className="readout-player" key={player.id}>
                 <Portrait alt="" champion={player.champion} size={23} />
@@ -485,7 +480,7 @@ export function Graphs({ data }: { data: MatchData }) {
         {["100", "200"].map((team) => {
           const members = data.players.filter((p) => p.team === team);
           return (
-            <label key={team}>
+            <label key={team} style={{ color: teamColor(team) }}>
               <input
                 type="checkbox"
                 checked={members.every((p) => actualEnabled.includes(p.id))}
@@ -539,7 +534,9 @@ export function Graphs({ data }: { data: MatchData }) {
         <div className="graph-legend">
           {["100", "200"].map((team) => (
             <section key={team}>
-              <h3>{team === "100" ? "BLUE" : "RED"} TEAM</h3>
+              <h3 style={{ borderTopColor: teamColor(team) }}>
+                {team === "100" ? "BLUE" : "RED"} TEAM
+              </h3>
               {data.players
                 .filter((p) => p.team === team)
                 .map((player) => (

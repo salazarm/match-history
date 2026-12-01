@@ -7,7 +7,7 @@ import "./EliminationTimeline.css";
 export function EliminationTimeline({
   data,
   from = 0,
-  until = data.duration,
+  until,
   onSelect,
 }: {
   data: MatchData;
@@ -15,10 +15,11 @@ export function EliminationTimeline({
   until?: number;
   onSelect?: (event: Elimination) => void;
 }) {
+  const end = until ?? data.duration;
   const [active, setActive] = useState<number | null>(null);
   const buckets = new Map<number, Elimination[]>();
   for (const event of data.eliminations) {
-    if (event.time < from || event.time > until) continue;
+    if (event.time < from || event.time > end) continue;
     const key = Math.floor(event.time / 30);
     const bucket = buckets.get(key) || [];
     bucket.push(event);
@@ -48,7 +49,7 @@ export function EliminationTimeline({
             type="button"
             key={key}
             style={{
-              left: `${(((items[0]?.time || 0) - from) / Math.max(1, until - from)) * 100}%`,
+              left: `${(((items[0]?.time || 0) - from) / Math.max(1, end - from)) * 100}%`,
               width: Math.min(26, 8 + Math.sqrt(items.length) * 5),
               height: Math.min(26, 8 + Math.sqrt(items.length) * 5),
             }}

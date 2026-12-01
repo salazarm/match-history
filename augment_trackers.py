@@ -115,6 +115,11 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
         )
         if not isinstance(result, dict) or result.get("schema") != SCHEMA:
             raise ValueError("invalid-result")
+        attributes = result.pop("nativeAttributes", None)
+        if attributes is not None:
+            analysis["nativeAttributes"] = attributes
+        else:
+            analysis.pop("nativeAttributes", None)
         result["revision"] = revision
         result["inputFingerprint"] = fingerprint
         analysis["augmentTrackers"] = result
@@ -143,6 +148,7 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
         ):
             _diagnose(path, document, diagnostic_reason)
             return prior
+        analysis.pop("nativeAttributes", None)
         analysis["augmentTrackers"] = _unavailable(
             document, selected, revision, fingerprint, reason
         )

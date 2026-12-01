@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from desktop.tools.prepare_augment_tracker_metadata import spell_hash  # noqa: E402 — standalone source tool bootstraps repository imports.
+from desktop.tools.prepare_augment_tracker_metadata import spell_hash  # noqa: E402 â€” standalone source tool bootstraps repository imports.
 
 
 def _plain(text):
@@ -75,7 +75,9 @@ def inventory(definitions, lookup, metadata):
                     {
                         "augmentId": int(identity),
                         "tooltipKey": key,
-                        "reason": "dynamic-tooltip-selector",
+                        "reason": "reviewed-invariant-counter-with-stage-dependent-fields"
+                        if row.get("dynamicTooltipVariants")
+                        else "dynamic-tooltip-selector",
                         "templates": dynamic,
                     }
                 )
@@ -169,6 +171,42 @@ def inventory(definitions, lookup, metadata):
                     "reason": "No explicit augment ownership reference; not promoted",
                 }
             )
+    quest_declarations = []
+    for identity, variants in sorted(augments.items(), key=lambda pair: int(pair[0])):
+        for _, definition in variants:
+            reference = definition.get("QuestData", {}).get("Quest")
+            if not reference:
+                continue
+            quest = definitions.get(reference, {})
+            declared = []
+            for stage in quest.get("Milestones", []):
+                key = stage.get("MilestoneDescriptionTra")
+                text = lookup(key) if key else None
+                if text and "@QuestProgress@" in text:
+                    declared.append({"tooltipKey": key, "tooltip": _plain(text)})
+            binding = metadata["augments"].get(identity, {}).get("questTracker", {})
+            quest_id = quest.get("QuestId")
+            resolved_id = (
+                int(quest_id[1:-1], 16)
+                if isinstance(quest_id, str) and re.fullmatch(r"\{[0-9a-fA-F]{8}\}", quest_id)
+                else None
+            )
+            quest_declarations.append(
+                {
+                    "augmentId": int(identity),
+                    "questReference": reference,
+                    "questId": quest.get("QuestId"),
+                    "declarations": declared,
+                    "covered": bool(
+                        declared
+                        and resolved_id is not None
+                        and binding.get("questId") == resolved_id
+                    ),
+                    "reason": None
+                    if declared
+                    else "Quest definition or progress localization unresolved",
+                }
+            )
     unique_rows = metadata["augments"].values()
     return {
         "schema": "augment-counter-audit/v1",
@@ -184,7 +222,10 @@ def inventory(definitions, lookup, metadata):
                 for binding in row.get("additionalTrackers", [])
             ),
             "augmentsWithCounters": sum(
-                bool(row.get("counters") or row.get("additionalTrackers")) for row in unique_rows
+                bool(
+                    row.get("counters") or row.get("additionalTrackers") or row.get("questTracker")
+                )
+                for row in unique_rows
             ),
             "missingRootDeclarations": len(missing),
             "childCounterTooltips": len(children),
@@ -193,7 +234,11 @@ def inventory(definitions, lookup, metadata):
             "unresolvedTooltipVariants": len(unresolved),
             "unresolvedAugments": len({row["augmentId"] for row in unresolved}),
             "orphanedCounterBuffs": len(orphaned),
+            "questProgressDeclarations": len(quest_declarations),
+            "missingQuestDeclarations": sum(not row["covered"] for row in quest_declarations),
+            "genericTrackerTemplateAvailable": bool(lookup("BuffApplyingAugmentTooltipTracker")),
         },
+        "questProgressDeclarations": quest_declarations,
         "missingRootDeclarations": missing,
         "childCounterTooltips": children,
         "unresolvedTooltips": unresolved,

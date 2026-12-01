@@ -1,15 +1,41 @@
+.killmap > h2 {
+  font:
+    700 22px Beaufort,
+    Georgia,
+    serif;
+  color: #f0e6d2;
+  margin: 0 0 6px;
+}
+.killmap-intro {
+  font-size: 12px;
+  color: #a09b8c;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
 .killmap-controls {
   display: flex;
   gap: 16px;
   align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: #c8aa6e;
+}
+.killmap-controls select {
+  background: #06151e;
+  color: #f0e6d2;
+  border: 1px solid #785a28;
+  padding: 7px;
 }
 .killmap-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 600px) minmax(220px, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(300px, min(620px, calc(100vh - 300px))) minmax(240px, 1fr);
+  gap: 22px;
+  align-items: start;
 }
 .killmap-map {
   position: relative;
+  width: 100%;
   aspect-ratio: 1;
   background: #06151e;
   border: 1px solid #785a28;
@@ -25,43 +51,101 @@
 }
 .killmap-marker {
   position: absolute;
-  width: 13px;
-  height: 13px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.killmap-marker::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
   border: 1px solid #f0e6d2;
   border-radius: 50%;
-  background: #c8aa6e;
+  background: var(--killmap-color, #c8aa6e);
+  box-shadow: 0 1px 4px #000;
 }
-.killmap-marker.selected {
-  outline: 3px solid #0ac8b9;
-  outline-offset: 3px;
+.killmap-marker-blue {
+  --killmap-color: #0ac8b9;
+}
+.killmap-marker-red {
+  --killmap-color: #f05a78;
+}
+.killmap-marker-neutral {
+  --killmap-color: #c8aa6e;
+}
+.killmap-marker:hover,
+.killmap-marker:focus-visible,
+.killmap-marker[aria-pressed="true"] {
+  z-index: 2;
+  outline: 2px solid #f0e6d2;
+  outline-offset: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.killmap-marker:active {
+  transform: translate(-50%, -50%);
+}
+.killmap-aside {
+  display: flex;
+  flex-direction: column;
+  height: max(300px, min(620px, calc(100vh - 300px)));
+  min-height: 0;
+}
+.killmap-aside > p {
+  font-size: 12px;
 }
 .killmap-events {
-  max-height: 440px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+  border-top: 1px solid #322b20;
 }
 .killmap-events button {
-  display: block;
+  display: flex;
+  gap: 10px;
+  align-items: center;
   text-align: left;
-  background: none;
-  color: #c8aa6e;
+  background: transparent;
+  color: #a09b8c;
   border: 0;
-  border-bottom: 1px solid #253a43;
-  padding: 10px;
+  border-bottom: 1px solid #182a33;
+  padding: 9px 6px;
   width: 100%;
+  font-size: 12px;
 }
+.killmap-events button:hover,
 .killmap-events button[aria-pressed="true"] {
-  background: #c8aa6e20;
+  background: #c8aa6e14;
+  color: #f0e6d2;
+}
+.killmap-events .portrait {
+  flex-shrink: 0;
+}
+.killmap-events time {
+  color: #c8aa6e;
+  font-variant-numeric: tabular-nums;
 }
 .killmap-detail {
   padding: 12px;
   border-left: 2px solid #c8aa6e;
-  background: #0b202b;
+  background: #071923;
+  margin-bottom: 12px;
+  color: #f0e6d2;
+  font-size: 13px;
+  line-height: 1.6;
 }
 .feature-muted {
   color: #a09b8c;
-  font-size: 12px;
+  font-size: 11px;
+}
+@media (max-width: 1050px) {
+  .killmap-grid {
+    grid-template-columns: minmax(280px, min(540px, calc(100vh - 300px))) minmax(240px, 1fr);
+  }
 }
 @media (max-width: 800px) {
   .killmap-grid {

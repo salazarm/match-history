@@ -5,6 +5,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: "Beaufort for LOL";
+  src: url("/assets/BeaufortforLOL-Bold.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
   font-family: Spiegel;
   src: url("/assets/Spiegel-Regular.woff") format("woff");
   font-display: swap;
@@ -20,8 +26,8 @@
   font-synthesis: none;
   --gold: #c8aa6e;
   --cream: #f0e6d2;
-  --panel: #071923;
-  --border: #263640;
+  --panel: #010d16;
+  --border: #243137;
 }
 * {
   box-sizing: border-box;
@@ -172,12 +178,12 @@ small {
   font-size: 14px;
 }
 .outcome-victory {
-  color: #3ac7da;
+  color: #4ab6c9;
 }
 .outcome-defeat {
-  color: #fa718a;
+  color: #e36a80;
 }
-.app-match-source {
+.app-match-meta {
   margin-left: auto;
   display: flex;
   flex-direction: column;
@@ -185,11 +191,7 @@ small {
   text-align: right;
   font-size: 12px;
 }
-.app-match-source strong {
-  font-family: Beaufort, serif;
-  letter-spacing: 1.4px;
-  color: #c8aa6e;
-}
+
 .app-main {
   flex: 1;
   min-height: 0;
@@ -231,17 +233,6 @@ small {
 }
 .feature-page {
   animation: feature-enter 0.17s ease-out;
-}
-.data-quality {
-  padding: 18px 0 4px;
-  margin-top: 24px;
-  border-top: 1px solid #263640;
-  font-size: 12px;
-}
-.data-quality strong {
-  font-family: Beaufort, serif;
-  color: #c8aa6e;
-  margin-right: 8px;
 }
 .portrait {
   display: inline-block;
@@ -408,7 +399,7 @@ small {
   .app-shell {
     padding: 12px 14px 0;
   }
-  .app-match-source {
+  .app-match-meta {
     display: none;
   }
   .app-heading h1 {
@@ -434,4 +425,60 @@ small {
   .analysis-rail {
     grid-column: 1 / -1;
   }
+}
+
+.app-match-meta {
+  min-width: 270px;
+  min-height: 62px;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.3;
+}
+.app-match-date {
+  color: #d3cbb9;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.app-match-mode {
+  color: #a09b8c;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.app-match-quality {
+  color: #819698;
+  font-size: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.app-header-pending {
+  color: #71868b;
+}
+.app-match-meta[aria-busy="true"] {
+  color: #71868b;
+}
+@media (max-width: 1000px) {
+  .app-match-meta {
+    min-width: 220px;
+  }
+  .app-match-date {
+    font-size: 11px;
+  }
+  .app-match-quality {
+    font-size: 9px;
+  }
+}
+.app-play-replay {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  margin-top: 2px;
+  color: #e0c385;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.app-play-replay:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

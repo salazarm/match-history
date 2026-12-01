@@ -17,7 +17,7 @@
   height: 35px;
   margin: 0 15px;
 }
-.elimination-track-markers > button {
+.elimination-track .elimination-track-markers > button {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -26,10 +26,7 @@
   border: 0;
   border-radius: 50%;
 }
-.elimination-track-markers > button:where(:hover, :focus-visible) {
-  outline: 2px solid #f0e6d2;
-  outline-offset: 3px;
-}
+
 .elimination-track-dialog {
   position: absolute;
   bottom: 100%;
@@ -42,7 +39,7 @@
   max-width: min(700px, 85vw);
   color: #f0e6d2;
 }
-.elimination-track-dialog > button {
+.elimination-track .elimination-track-dialog > button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -58,4 +55,9 @@
 .elimination-track-dialog small {
   flex-basis: 100%;
   color: #a09b8c;
+}
+
+.elimination-track .elimination-track-markers > button:is(:hover, :focus-visible) {
+  outline: 2px solid #f0e6d2;
+  outline-offset: 3px;
 }

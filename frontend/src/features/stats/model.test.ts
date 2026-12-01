@@ -114,6 +114,30 @@ describe("time-indexed stats", () => {
     expect(at.get(player, definition("Kills")).value).toBe(1);
     expect(at.get(player, definition("First blood kill")).value).toBe(1);
   });
+  it("explains unverified Riot haste zeros without hiding legitimate zero ability power", () => {
+    const data = fixture();
+    if (!data.advancedStats) throw Error("fixture");
+    data.advancedStats.source = "riot-match-observations";
+    for (const frame of data.advancedStats.snapshots)
+      for (const player of frame.players)
+        Object.assign(player.values, { abilityHaste: 0, cooldownReduction: 0, abilityPower: 0 });
+    const player = data.players[0];
+    if (!player) throw Error("fixture");
+    const at = createStatsModel(data).at(90);
+    expect(at.get(player, definition("Ability haste"))).toMatchObject({ value: null, text: "—" });
+    expect(at.get(player, definition("Ability haste")).source).toContain(
+      "leaves haste fields unpopulated",
+    );
+    expect(at.get(player, definition("Ability power")).value).toBe(0);
+    data.advancedStats.source = "native-replay";
+    expect(createStatsModel(data).at(90).get(player, definition("Ability haste")).value).toBe(0);
+    data.advancedStats.source = "riot-match-observations";
+    data.advancedStats.snapshots.push({
+      time: 100,
+      players: [{ id: 2, values: { abilityHaste: 15 } }],
+    });
+    expect(createStatsModel(data).at(90).get(player, definition("Ability haste")).value).toBe(0);
+  });
   it("keeps missing replay evidence distinct from recorded zero", () => {
     const data = fixture();
     data.events = [];

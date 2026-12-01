@@ -41,7 +41,7 @@ export function assetStatistics(
             ? Math.max(0, Math.min(6, metric.decimals ?? 2))
             : 2,
         }) + (metric.unit === "percent" ? "%" : ""),
-      detail: `Recorded${metric.observationScope === "previous-instance" ? " · Last observed before augment reset" : ""}${metric.lastObservedAt !== null && metric.lastObservedAt !== undefined ? ` · ${metric.observationScope === "previous-instance" ? "At" : "Last observed"} ${clock(metric.lastObservedAt)}` : ""} · ${scope}`,
+      detail: `${metric.source === "recorded-quest-progress" ? "Recorded quest progress" : "Recorded"}${metric.observationScope === "previous-instance" ? " · Last observed before augment reset" : ""}${metric.lastObservedAt !== null && metric.lastObservedAt !== undefined ? ` · ${metric.aggregation === "max-observed" ? "Peak observed" : metric.observationScope === "previous-instance" ? "At" : "Last observed"} ${clock(metric.lastObservedAt)}` : ""} · ${scope}`,
     });
   }
   const effect =
@@ -63,6 +63,19 @@ export function assetStatistics(
       value: Math.floor(effect.damage).toLocaleString(),
       detail: `Reconstructed · ${effect.instances ?? 0} identified hits on enemy champions${effect.metric === "associated" ? " · Full damage of associated effects; extra damage added is not isolated." : ""}`,
     });
+  }
+  if (kind === "augments") {
+    const bonus = data.augmentStatBonuses?.players.find(
+      (player) => player.participantId === participantId && player.augmentId === id,
+    );
+    for (const metric of bonus?.metrics ?? [])
+      statistics.push({
+        label: metric.label,
+        value:
+          metric.value.toLocaleString(undefined, { maximumFractionDigits: 2 }) +
+          (metric.unit === "percent" ? "%" : ""),
+        detail: `Calculated peak observed at ${clock(metric.observedAt)} · ${metric.sampleCount} ${metric.source === "calculated-from-recorded-replay-attributes" ? "replay updates" : "recorded observations"} after acquisition`,
+      });
   }
   return statistics;
 }

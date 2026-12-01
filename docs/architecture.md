@@ -26,7 +26,9 @@ preformatted presentation tree.
 - The router owns navigation. A small Zustand store owns local view preferences,
   filters, player selection, and time windows. Components use narrow selectors so
   unrelated state changes do not rerender them. Server data stays in the query cache.
-  Scroll position survives navigation without recreating the application document.
+  History keeps its list position. Within an open match, tab state and scroll survive
+  tab switches and pushed updates. Leaving a detail route clears its view session;
+  reopening that match starts at Overview and the top without recreating the app shell.
 - Analysis notifications arrive over the existing server-pushed stream. A progress
   update changes the progress indicator. A new result revision invalidates the
   affected data, rather than reloading the page or rebuilding unrelated screens.

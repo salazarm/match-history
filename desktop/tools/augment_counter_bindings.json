@@ -86,11 +86,12 @@
       "counter": {
         "index": 0,
         "variable": "f1",
-        "label": "Ability Haste from Conversion",
+        "label": "Peak Observed Ability Haste from Conversion",
         "decimals": 1,
         "unit": "number",
         "kind": "stat",
-        "scope": "reported-unspecified"
+        "scope": "reported-unspecified",
+        "aggregation": "max-observed"
       }
     },
     {
@@ -99,11 +100,12 @@
       "counter": {
         "index": 0,
         "variable": "f1",
-        "label": "Ability Haste Gained",
+        "label": "Peak Observed Ability Haste Gained",
         "decimals": null,
         "unit": "number",
         "kind": "stat",
-        "scope": "reported-unspecified"
+        "scope": "reported-unspecified",
+        "aggregation": "max-observed"
       }
     },
     {
@@ -164,11 +166,12 @@
       "counter": {
         "index": 1,
         "variable": "f2",
-        "label": "Ability Power Gained",
+        "label": "Peak Observed Ability Power Gained",
         "decimals": null,
         "unit": "number",
         "kind": "stat",
-        "scope": "reported-unspecified"
+        "scope": "reported-unspecified",
+        "aggregation": "max-observed"
       }
     },
     {
@@ -255,11 +258,12 @@
       "counter": {
         "index": 0,
         "variable": "f1",
-        "label": "Bonus Attack Damage",
+        "label": "Peak Observed Bonus Attack Damage",
         "decimals": null,
         "unit": "number",
         "kind": "stat",
-        "scope": "reported-unspecified"
+        "scope": "reported-unspecified",
+        "aggregation": "max-observed"
       }
     }
   ],
@@ -454,6 +458,255 @@
           "scope": "reported-unspecified"
         }
       ]
+    }
+  ],
+  "dynamicTooltipCounters": [
+    {
+      "augmentId": 2102,
+      "template": "{{Kiwi_PressureCooker_Tooltip@f4@}}",
+      "variants": [
+        {
+          "key": "Kiwi_PressureCooker_Tooltip0",
+          "expectedTooltip": "Every second, apply an infinitely stacking Burn to nearby enemy champions, dealing @BleedDamageTooltip@ magic damage per second for @BleedDuration@ seconds.QUEST: Deal @f3@ Burn damage to enemy Champions.REWARD: Increase the range of the Burn damage around you.Quest Tiers Completed: 0/2Damage Dealt: @f2@ / @f3@"
+        },
+        {
+          "key": "Kiwi_PressureCooker_Tooltip1",
+          "expectedTooltip": "Apply a stacking Burn to nearby enemy champions, dealing @BleedDamageTooltip@ magic damage per second for @BleedDuration@ seconds.QUEST: Deal @f3@ Burn damage to enemy Champions.REWARD: Double the damage of Pressure Cooker's Burneffect.Quest Tiers Completed: 1/2Damage Dealt:@f2@ / @f3@"
+        },
+        {
+          "key": "Kiwi_PressureCooker_Tooltip2",
+          "expectedTooltip": "Every second, apply an infinitely stacking Burn to nearby enemy champions, dealing @BleedDamageTooltip2@ magic damage per second for @BleedDuration@ seconds.Quest Tiers Completed: 2/2Burn Damage Dealt: @f2@"
+        },
+        {
+          "key": "Kiwi_PressureCooker_Tooltip3",
+          "expectedTooltip": "Every second, apply an infinitely stacking Burn to nearby enemy champions, dealing @BleedDamageTooltip2@ magic damage per second for @BleedDuration@ seconds.Heal for @BurnVamp@% of ALL Burn damage you dealQuest CompletedBurn Damage Dealt: @f2@"
+        }
+      ],
+      "counters": [
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Burn Damage Dealt",
+          "decimals": null,
+          "unit": "damage",
+          "kind": "damage-dealt",
+          "scope": "champions"
+        }
+      ]
+    }
+  ],
+  "questCounters": [
+    {
+      "augmentId": 2102,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/PressureCookerQuest",
+      "questId": 3826666625,
+      "milestones": [
+        {
+          "tooltipKey": "PressureCooker1_Quest_Desc",
+          "expectedCounterLine": "Burn Damage Dealt: @QuestProgress@ / @QuestRequirement@"
+        },
+        {
+          "tooltipKey": "PressureCooker2_Quest_Desc",
+          "expectedCounterLine": "Burn Damage Dealt: @QuestProgress@ / @QuestRequirement@"
+        },
+        {
+          "tooltipKey": "PressureCooker3_Quest_Desc",
+          "expectedCounterLine": "Burn Damage Dealt: @QuestProgress@ / @QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Burn Damage Dealt",
+        "unit": "damage",
+        "kind": "damage-dealt",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "native-u32-add"
+    },
+    {
+      "augmentId": 1152,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/SteelYourHeartQuest",
+      "questId": 1589566317,
+      "milestones": [
+        {
+          "tooltipKey": "SteelYourHeart_Quest_Desc",
+          "expectedCounterLine": "Heartsteel Stacks: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Heartsteel Stacks",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 2116,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/SpecializedEmpowermentQuest",
+      "questId": 3419737473,
+      "milestones": [
+        {
+          "tooltipKey": "SpecializedEmpowerment_Milestone1",
+          "expectedCounterLine": "Quest Progress: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Quest Progress",
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 2103,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/BangBangQuest",
+      "questId": 3665676277,
+      "milestones": [
+        {
+          "tooltipKey": "BangBang_Milestone",
+          "expectedCounterLine": "Quest Progress: @QuestProgress@ / @QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Quest Progress",
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 2055,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/MultishotQuest",
+      "questId": 3893178452,
+      "milestones": [
+        {
+          "tooltipKey": "Multishot_Quest_Desc",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "Multishot_Milestone2",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "Multishot_Milestone2",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "Multishot_Milestone2",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "Multishot_Milestone2",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "Multishot_Milestone2",
+          "expectedCounterLine": "Enemies Hit: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Enemies Hit",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 1361,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/VoidImmolationQuest",
+      "questId": 4045964794,
+      "milestones": [
+        {
+          "tooltipKey": "VoidImmolation_Quest_Desc",
+          "expectedCounterLine": "Item Progress: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Item Progress",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 1156,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/WoogletsWitchcapQuest",
+      "questId": 3942529760,
+      "milestones": [
+        {
+          "tooltipKey": "WoogletsWitchcap_Quest_Desc",
+          "expectedCounterLine": "Item Progress: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Item Progress",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 1154,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/UrfsChampionQuest",
+      "questId": 737583260,
+      "milestones": [
+        {
+          "tooltipKey": "UrfsChampion_Quest_Desc",
+          "expectedCounterLine": "Takedowns: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Takedowns",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 2141,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/UltraHydraQuest",
+      "questId": 3486120747,
+      "milestones": [
+        {
+          "tooltipKey": "Augment_Quest_UltraHydra_Milestone3",
+          "expectedCounterLine": "Item Progress: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Item Progress",
+        "unit": "count",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
+    },
+    {
+      "augmentId": 2100,
+      "questReference": "Maps/ModeSpecificData/ModesQuests/SpecializedRecursionQuest",
+      "questId": 398432208,
+      "milestones": [
+        {
+          "tooltipKey": "Augment_SpecializedRecursion_QuestMilestone",
+          "expectedCounterLine": "Quest Progress: @QuestProgress@/@QuestRequirement@"
+        },
+        {
+          "tooltipKey": "SpecializedRecursion_Milestone2",
+          "expectedCounterLine": "Quest Progress: @QuestProgress@/@QuestRequirement@"
+        }
+      ],
+      "metric": {
+        "label": "Quest Progress",
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      },
+      "streamMode": "snapshot-only"
     }
   ]
 }

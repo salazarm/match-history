@@ -53,6 +53,34 @@ class AugmentAuditTests(unittest.TestCase):
         }
         return definitions, translations.get, metadata
 
+    def test_quest_progress_cannot_disappear_behind_root_only_coverage(self):
+        definitions, lookup, metadata = self.fixture()
+        definitions["augment"]["QuestData"] = {"Quest": "quest"}
+        definitions["quest"] = {
+            "QuestId": "{12345678}",
+            "Milestones": [{"MilestoneDescriptionTra": "quest-tooltip"}],
+        }
+
+        def translated(key):
+            return (
+                "Damage Dealt: @QuestProgress@ / @QuestRequirement@"
+                if key == "quest-tooltip"
+                else lookup(key)
+            )
+
+        report = inventory(definitions, translated, metadata)
+        self.assertEqual(report["summary"]["missingRootDeclarations"], 0)
+        self.assertEqual(report["summary"]["missingQuestDeclarations"], 1)
+        self.assertEqual(report["questProgressDeclarations"][0]["augmentId"], 42)
+        metadata["augments"]["42"]["questTracker"] = {"questId": 0x12345679}
+        self.assertEqual(
+            inventory(definitions, translated, metadata)["summary"]["missingQuestDeclarations"], 1
+        )
+        metadata["augments"]["42"]["questTracker"] = {"questId": 0x12345678}
+        self.assertEqual(
+            inventory(definitions, translated, metadata)["summary"]["missingQuestDeclarations"], 0
+        )
+
     def test_counts_aliases_and_selectors_without_promoting_internal_tokens(self):
         definitions, lookup, metadata = self.fixture()
         report = inventory(definitions, lookup, metadata)

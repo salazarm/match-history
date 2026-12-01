@@ -21,6 +21,12 @@ statistics, a kill map, an action timeline, spike analysis, and item/augment too
 Detailed replay features depend on verified support for the replay's exact build.
 Recorded zeroes and missing observations are kept distinct.
 
+Use the overview timeline to inspect all ten champions at a recorded point in the
+match. The **Final stats** view compares observed champion attributes by team.
+**Play replay** opens a verified saved replay through League; active games and
+matchmaking prevent playback. Leaving a match resets its detail view, while live
+analysis updates preserve the current view.
+
 ## Your data
 
 Games, derived caches, and raw replay archives are stored under

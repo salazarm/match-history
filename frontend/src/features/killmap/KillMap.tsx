@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { requestPositions } from "../../api/client";
 import { EliminationTimeline } from "../../components/EliminationTimeline";
+import { Portrait } from "../../components/Portrait";
 import { TimeWindow } from "../../components/TimeWindow";
 import { clock } from "../../domain/format";
 import type { Elimination, MatchData, TimeRange } from "../../domain/model";
@@ -59,6 +60,10 @@ export function KillMap({ data }: { data: MatchData }) {
   return (
     <section className="killmap">
       <h2>Kill Map</h2>
+      <p className="killmap-intro">
+        Howling Abyss · Each marker is an elimination at the victim’s recorded location. Hover or
+        select a marker for details.
+      </p>
       <div className="killmap-controls">
         <span>
           {clock(range.from)}–{clock(range.until)}
@@ -131,18 +136,20 @@ export function KillMap({ data }: { data: MatchData }) {
             <button
               type="button"
               key={`${event.time}-${event.victim}-${event.killer}`}
-              className={`killmap-marker ${selected === event ? "selected" : ""}`}
+              className={`killmap-marker ${String(data.players.find((person) => person.id === event.killer)?.team) === "100" ? "killmap-marker-blue" : String(data.players.find((person) => person.id === event.killer)?.team) === "200" ? "killmap-marker-red" : "killmap-marker-neutral"}`}
+              aria-pressed={selected === event}
+              title={`${clock(event.time)} · ${name(event.killer)} eliminated ${name(event.victim)}`}
               style={{ left: `${point.x}%`, top: `${point.y}%` }}
               aria-label={`${clock(event.time)} ${name(event.killer)} eliminated ${name(event.victim)}`}
               onClick={() => setSelected(event)}
             />
           ))}
         </div>
-        <aside>
+        <aside className="killmap-aside">
           <p>
             {visible.length} shown · {located.length}/{events.length} locations
           </p>
-          {selected && (
+          {selected && visible.some(({ event }) => event === selected) && (
             <div className="killmap-detail">
               <strong>
                 {clock(selected.time)} · {name(selected.killer)} → {name(selected.victim)}
@@ -162,14 +169,27 @@ export function KillMap({ data }: { data: MatchData }) {
                 onClick={() => setSelected(event)}
                 aria-pressed={selected === event}
               >
-                <time>{clock(event.time)}</time> {name(event.killer)} → {name(event.victim)}
+                <time>{clock(event.time)}</time>
+                <Portrait
+                  champion={
+                    data.players.find((person) => person.id === event.victim)?.champion ?? "Unknown"
+                  }
+                  size={26}
+                  alt=""
+                />
+                <span>
+                  {name(event.killer)} → {name(event.victim)}
+                </span>
               </button>
             ))}
           </div>
           {!visible.length && <p>No recorded eliminations in this interval.</p>}
         </aside>
       </div>
-      <p className="feature-muted">Events without recorded coordinates are omitted.</p>
+      <p className="feature-muted">
+        Teal: blue-team killer · Rose: red-team killer. Events without recorded coordinates are
+        omitted.
+      </p>
     </section>
   );
 }

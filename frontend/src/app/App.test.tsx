@@ -175,6 +175,29 @@ describe("React application lifecycle", () => {
     expect(screen.getByTestId("app-header")).toBe(header);
     expect(header.querySelector("img")).toBe(icon);
   });
+  it("resets the detail route when leaving for history and reopens at Overview and the top", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Scoreboard" });
+    fireEvent.click(screen.getByRole("tab", { name: "GRAPHS" }));
+    const content = document.querySelector(".match-content");
+    if (!(content instanceof HTMLElement)) throw Error("Missing detail content");
+    content.scrollTop = 220;
+    act(() =>
+      useUiStore.getState().updateSession(data.matchId, { metric: "interval", interval: 30 }),
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Back to match history" }));
+    await screen.findByRole("textbox", { name: "Search match history" });
+    expect(useUiStore.getState().sessions[data.matchId]).toBeUndefined();
+    fireEvent.click(await screen.findByRole("link", { name: "Match details" }));
+    await screen.findByRole("heading", { name: "Scoreboard" });
+    expect(screen.getByRole("tab", { name: "OVERVIEW" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    const restored = document.querySelector(".match-content");
+    if (!(restored instanceof HTMLElement)) throw Error("Missing detail content");
+    expect(restored.scrollTop).toBe(0);
+    expect(useUiStore.getState().sessions[data.matchId]?.metric).toBe("cumulative");
+  });
   it("updates progress without remounting the overview or refetching the match", async () => {
     mount();
     const heading = await screen.findByRole("heading", { name: "Scoreboard" }),
