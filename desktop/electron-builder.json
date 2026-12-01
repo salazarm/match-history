@@ -1,0 +1,43 @@
+{
+  "appId": "app.riftreview.desktop",
+  "productName": "Match History",
+  "asar": true,
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "main.cjs",
+    "backend.cjs",
+    "runtime.cjs",
+    "diagnostics.cjs",
+    "protocol.cjs",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "build/backend",
+      "to": "backend",
+      "filter": [
+        "**/*"
+      ]
+    }
+  ],
+  "win": {
+    "icon": "../assets/app-icon.ico",
+    "target": [
+      {
+        "target": "portable",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "signAndEditExecutable": true,
+    "signExecutable": false
+  },
+  "portable": {
+    "artifactName": "Match-History-${version}-win-x64.exe"
+  },
+  "publish": null,
+  "compression": "normal"
+}

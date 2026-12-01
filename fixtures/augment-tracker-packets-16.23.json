@@ -1,0 +1,8 @@
+{
+  "provenance": "Synthetic public owner0x40000001, selected public RootSpell hash239445684, slot19, counter100; no replay names or account data. BuffAdd is an identity-prefix fixture, not a full packet.",
+  "tooltip": "0144990044cdafa006cccc5e8b",
+  "buffAddPrefix": "1e5cd615f9ad9d86ffdb66939d",
+  "buffRemove": "8000db92e8c9d4d4d4d49d",
+  "buffAddMetadataPrefix": "1e5ed615f9ad9d86ffdb6693ce6433f200000000819d",
+  "metadataRecord": "6433f20000000081"
+}

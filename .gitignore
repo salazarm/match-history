@@ -1,0 +1,13 @@
+cache/
+matches/
+state/
+work/
+.venv/
+__pycache__/
+*.pyc
+*.rofl
+*.log
+desktop/node_modules/
+desktop/build/
+desktop/dist/
+desktop/logs/

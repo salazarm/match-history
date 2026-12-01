@@ -1,0 +1,29 @@
+{
+  "provenance": "Synthetic anonymous records independently decoded by native 16.23 reader; no replay identities or account data.",
+  "records": [
+    {
+      "champion": "Pantheon",
+      "skinId": 8,
+      "payload": "212bcd72b3180725e693e56b5b2b85040e9b5ce1f86224ef78e6622002c31b45cc4c2dc0ab154c6911ea002d055cf3cc",
+      "metadata": false
+    },
+    {
+      "champion": "Vladimir",
+      "skinId": 0,
+      "payload": "212bcd72b3180725e693e56b5b2b85040e9b5ce8f847edf5edd420d6a4c31b45ccd62efe2e3469ec60ea002d055cf3cc",
+      "metadata": false
+    },
+    {
+      "champion": "Senna",
+      "skinId": 12,
+      "payload": "212bcd7ab3180725e693e56b5b2b85040e9b5ce32d206262efb1c31b4550694c4cc078ea0002e80275616263ba02756162632d055cf3cc",
+      "metadata": true
+    },
+    {
+      "champion": "Lux",
+      "skinId": null,
+      "payload": "212bcd7ab3180725e693e56b5b2b85040e9b5c2b2b2b2b23ec4313c8c31b4592fbdab3ea0002e80275616263ba02756162632d055cf3cc",
+      "metadata": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="rim" x1=".2" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2dda3"/><stop offset=".45" stop-color="#c8aa6e"/><stop offset="1" stop-color="#785a28"/></linearGradient>
+    <linearGradient id="face" x2=".8" y2="1"><stop stop-color="#173c4b"/><stop offset=".5" stop-color="#081d2b"/><stop offset="1" stop-color="#031019"/></linearGradient>
+  </defs>
+  <path d="M270 56H754L968 270V754L754 968H270L56 754V270Z" fill="#02090f"/>
+  <path d="M280 84H744L940 280V744L744 940H280L84 744V280Z" fill="url(#rim)"/>
+  <path d="M294 126H730L898 294V730L730 898H294L126 730V294Z" fill="url(#face)"/>
+  <path d="M316 358A265 265 0 1 1 272 601" fill="none" stroke="url(#rim)" stroke-width="48" stroke-linecap="round"/>
+  <path d="M251 267L260 424L417 415Z" fill="#e8ce8e"/>
+  <path d="M376 555H424V760H376ZM488 465H536V793H488ZM600 375H648V766H600Z" fill="url(#rim)"/>
+</svg>

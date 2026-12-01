@@ -1,0 +1,20 @@
+{
+  "name": "rift-review-desktop",
+  "version": "0.4.22",
+  "private": true,
+  "description": "Match History desktop app for League of Legends match analysis",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test backend.test.cjs",
+    "prepare:bundle": "python tools/prepare_bundle.py",
+    "dist:win": "electron-builder --config electron-builder.json --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "productName": "Match History",
+  "author": "Match History contributors",
+  "license": "UNLICENSED"
+}

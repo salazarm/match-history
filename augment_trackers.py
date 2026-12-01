@@ -1,0 +1,67 @@
+"""Cache recorded augment counters against verified raw replay provenance."""
+import hashlib
+import json
+import logging
+from pathlib import Path
+
+SCHEMA='league-augment-trackers/v1'
+_LOG=logging.getLogger(__name__)
+
+
+def _inputs(document,digest):
+    people=document.get('summary',{}).get('participants',[])
+    details=document.get('summary',{}).get('details',{}).get('players',[])
+    selected={int(p['id']):sorted({int(a)for a in p.get('augments',[])if type(a)is int and a>0})for p in details}
+    roster=[{'id':p['id'],'champion':p.get('champion'),'team':p.get('team')}for p in people]
+    payload={'replaySha256':digest,'build':document.get('source',{}).get('build'),'participants':sorted(roster,key=lambda p:p['id']),'augments':selected}
+    fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    return fingerprint,people,selected
+
+
+def _unavailable(document,selected,revision,fingerprint,reason):
+    return {'schema':SCHEMA,'revision':revision,'status':'unavailable','inputFingerprint':fingerprint,
+        'reason':reason,'players':[{'participantId':p['id'],'augments':[{'augmentId':a,'status':'unavailable','reason':reason,'metrics':[]}for a in selected.get(int(p['id']),[])]}for p in document.get('summary',{}).get('participants',[])],
+        'provenance':{'source':'rofl-tooltip-variables','build':document.get('source',{}).get('build')}}
+
+
+def _diagnose(replay_path,document,reason):
+    _LOG.warning('Recorded augment counters unavailable for %s: %s',document.get('matchId','unknown'),reason)
+    try:
+        root=next((parent for parent in replay_path.parents if (parent/'cache/matches').is_dir()),None)
+        if root:
+            from diagnostics import append_event
+            append_event(root,{'kind':'augment-trackers','message':f"{document.get('matchId','unknown')}: {reason}"})
+    except OSError:
+        _LOG.warning('Could not write augment tracker diagnostic')
+
+
+def attach_recorded_trackers(document,replay_path,*,force=False):
+    """Attach counters without making replay publication depend on decoder success."""
+    analysis=document.setdefault('analysis',{});path=Path(replay_path);revision=None;fingerprint=None
+    _,people,selected=_inputs(document,'')
+    try:
+        from replay_augment_trackers import REVISION,extract_replay_augment_trackers
+        revision=REVISION
+        with path.open('rb')as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
+        source=document.get('source',{})
+        expected=[source[key].lower()for key in ('replaySha256','archiveSha256')if isinstance(source.get(key),str)and source[key]]
+        if not expected:raise ValueError('missing-provenance')
+        if any(value!=digest for value in expected):raise ValueError('provenance-mismatch')
+        fingerprint,people,selected=_inputs(document,digest)
+        prior=analysis.get('augmentTrackers',{})
+        if not force and prior.get('schema')==SCHEMA and prior.get('revision')==revision and prior.get('inputFingerprint')==fingerprint and prior.get('status')in ('available','partial','unsupported'):
+            return prior
+        result=extract_replay_augment_trackers(path,source.get('build'),people,selected_augments=selected)
+        if not isinstance(result,dict)or result.get('schema')!=SCHEMA:raise ValueError('invalid-result')
+        result['revision']=revision;result['inputFingerprint']=fingerprint
+        analysis['augmentTrackers']=result
+    except Exception as error:
+        code=str(error)if isinstance(error,ValueError)and str(error)in ('missing-provenance','provenance-mismatch','invalid-result')else type(error).__name__
+        reason={'missing-provenance':'The saved replay has no source checksum to verify its identity.','provenance-mismatch':'The saved replay does not match the source checksum for this match.','invalid-result':'The augment counter decoder returned an unsupported result.'}.get(code,f'Recorded augment counters could not be decoded ({code}).')
+        diagnostic_reason=reason+(f' Decoder detail: {str(error)[:200]}'if type(error)is ValueError else '')
+        prior=analysis.get('augmentTrackers',{})
+        if fingerprint and prior.get('schema')==SCHEMA and prior.get('revision')==revision and prior.get('inputFingerprint')==fingerprint and prior.get('status')in ('available','partial'):
+            _diagnose(path,document,diagnostic_reason)
+            return prior
+        analysis['augmentTrackers']=_unavailable(document,selected,revision,fingerprint,reason);_diagnose(path,document,diagnostic_reason)
+    return analysis['augmentTrackers']
