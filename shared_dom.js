@@ -283,9 +283,7 @@ button:not(:disabled):active{transform:translateY(1px);filter:brightness(.95)}
           const points=curve.points || [];
           const path=points.map((point,index)=>`${index?'L':'M'}${x(point.time).toFixed(2)},${y(point.value).toFixed(2)}`).join(' ');
           const line={d:path,fill:'none','clip-path':`url(#${clipId})`,'vector-effect':'non-scaling-stroke'};
-          const coreWidth=geometry.teamCoreWidth??1,padding=geometry.playerOutlineWidth??2;
-          add('path',{...line,stroke:curve.color,'stroke-width':curve.teamColor?coreWidth+padding*2:geometry.strokeWidth});
-          if(curve.teamColor)add('path',{...line,stroke:curve.teamColor,'stroke-width':coreWidth});
+          add('path',{...line,stroke:curve.color,'stroke-width':geometry.strokeWidth});
         }
         if(packet.showEliminations){
           add('rect',{x:left,y:bottom+geometry.railBackgroundOffset,width:right-left,height:geometry.railHeight,fill:geometry.railColor});

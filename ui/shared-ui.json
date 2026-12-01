@@ -246,9 +246,7 @@
         "instances": "Cumulative champion damage instances · Match time",
         "gold": "Recorded gold · latest recorded snapshot; no interpolation",
         "cs": "Recorded CS · latest recorded snapshot; no interpolation"
-      },
-      "teamCoreWidth": 1,
-      "playerOutlineWidth": 2
+      }
     },
     "palettes": {
       "blue": [

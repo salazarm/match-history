@@ -69,7 +69,7 @@
       else if(state.metric==='interval')points=segments.get(p.id).flatMap(s=>[{time:s.start,value:s.value},{time:s.end,value:s.value}]);
       else if(state.metric==='ks'){points=[{time:0,value:0}];let count=0;for(const e of data.ks?.events||[])if(e.killer===p.id&&e.classification==='ks'){points.push({time:e.time,value:count},{time:e.time,value:++count});}points.push({time:data.duration,value:count});}
       else{points=[];let previous=0;for(const [time,value]of (state.metric==='instances'?instanceSeries.get(state.instanceKind):series).get(p.id)){points.push({time,value:previous},{time,value});previous=value;}}
-      return{id:p.id,color:p.color,teamColor:teamColor(String(p.team)),points};
+      return{id:p.id,color:p.color,points};
     });
     let yMax=1;for(const curve of curves)if(enabled.has(curve.id)){yMax=Math.max(yMax,metricValue(curve.id,state.start),metricValue(curve.id,state.end));for(const point of curve.points)if(point.time>=state.start&&point.time<=state.end)yMax=Math.max(yMax,point.value);}
     plotPacket={valueMode:['ks','instances'].includes(state.metric)?'count':'damage',curves,rangeStart:state.start,rangeEnd:state.end,yMax,enabledIds:[...enabled],showEliminations:state.showEliminations,eliminations:data.eliminations.filter(e=>enabled.has(e.killer))};
