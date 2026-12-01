@@ -1,0 +1,61 @@
+.elimination-track {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+  position: relative;
+  min-height: 60px;
+  background: #c8aa6e07;
+  border-bottom: 1px solid #785a28;
+  margin: 12px 0;
+  color: #c8aa6e;
+}
+.elimination-track-label {
+  font-size: 11px;
+}
+.elimination-track-markers {
+  position: relative;
+  height: 35px;
+  margin: 0 15px;
+}
+.elimination-track-markers > button {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: #c8aa6e;
+  border: 0;
+  border-radius: 50%;
+}
+.elimination-track-markers > button:where(:hover, :focus-visible) {
+  outline: 2px solid #f0e6d2;
+  outline-offset: 3px;
+}
+.elimination-track-dialog {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  z-index: 100;
+  background: #010d16;
+  border: 1px solid #c8aa6e;
+  box-shadow: 0 8px 30px #0008;
+  padding: 12px;
+  max-width: min(700px, 85vw);
+  color: #f0e6d2;
+}
+.elimination-track-dialog > button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-top: 1px solid #253a43;
+  padding: 10px 0;
+  color: inherit;
+  width: 100%;
+  text-align: left;
+}
+.elimination-track-dialog small {
+  flex-basis: 100%;
+  color: #a09b8c;
+}

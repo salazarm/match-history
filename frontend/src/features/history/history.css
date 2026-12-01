@@ -1,0 +1,268 @@
+.history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 12px;
+  flex-wrap: wrap;
+}
+.history-toolbar > input {
+  width: clamp(240px, 30vw, 460px);
+}
+.history-toolbar > select {
+  min-width: 180px;
+}
+.history-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: #a09b8c;
+}
+.history-toolbar nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: #c8aa6e;
+}
+.history-toolbar :where(nav) button {
+  padding: 5px 12px;
+  font-size: 23px;
+}
+.history-filters {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 0 0 12px;
+}
+.history-filters label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: #a09b8c;
+}
+.history-feedback {
+  font-size: 12px;
+  color: #c8aa6e;
+  margin: 0 0 10px;
+}
+.history-list {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: none;
+}
+.history-list::-webkit-scrollbar {
+  display: none;
+}
+.history-row {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr) 165px;
+  gap: 20px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+  background: #06151e;
+  border-left: 4px solid #34434b;
+}
+.history-victory {
+  border-color: #16829a;
+}
+.history-defeat {
+  border-color: #994458;
+  background: #15111a;
+}
+.history-result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+.history-result > strong {
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-size: 20px;
+  color: #55c2ce;
+}
+.history-defeat .history-result > strong {
+  color: #ef7892;
+}
+.history-result > span {
+  font-size: 14px;
+  color: #c8aa6e;
+}
+.history-result small {
+  font-size: 11px;
+  color: #858e8d;
+  line-height: 1.4;
+}
+.history-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.history-team-heading {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 108px 82px;
+  font-size: 10px;
+  align-items: center;
+  color: #7f9297;
+  margin-bottom: 5px;
+}
+.history-team-heading > span {
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: #00b8cc;
+  font-weight: 700;
+}
+.history-team:last-child .history-team-heading > span {
+  color: #ff4166;
+}
+.history-team-heading > small {
+  text-align: right;
+}
+.history-player {
+  display: grid;
+  grid-template-columns: 28px minmax(50px, 1fr) 108px 82px;
+  gap: 7px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 12px;
+  color: #a09b8c;
+}
+.history-player-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.history-self {
+  background: #c8aa6e13;
+  color: #f0e6d2;
+  font-weight: 700;
+}
+.history-kda {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.history-kda small {
+  font-weight: 400;
+  color: #a09b8c;
+}
+.history-damage {
+  text-align: right;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  color: #f0e6d2;
+}
+.history-damage:after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #c8aa6e20;
+}
+.history-damage i {
+  height: 3px;
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  z-index: 1;
+}
+.history-row-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+}
+.history-row-actions > a {
+  border: 1px solid #785a28;
+  padding: 12px 8px;
+  color: #82cbd2;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.7px;
+  text-decoration: none;
+}
+.history-row-actions > a:hover {
+  border-color: #c8aa6e;
+  color: #f0e6d2;
+}
+.history-row-actions > small {
+  font-size: 11px;
+  color: #858e8d;
+}
+.history-row-actions > button {
+  font-size: 11px;
+  padding: 8px;
+}
+.history-empty {
+  padding: 40px;
+  color: #a09b8c;
+  text-align: center;
+}
+@media (max-width: 1200px) {
+  .history-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .history-row-actions {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .history-row-actions > a {
+    padding: 8px 12px;
+  }
+  .history-teams {
+    gap: 16px;
+  }
+  .history-player {
+    grid-template-columns: 25px minmax(35px, 1fr) 90px 62px;
+    gap: 4px;
+  }
+  .history-team-heading {
+    grid-template-columns: 1fr 90px 62px;
+  }
+  .history-kda {
+    font-size: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .history-row {
+    grid-template-columns: 1fr;
+  }
+  .history-result {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .history-teams {
+    grid-template-columns: 1fr;
+  }
+  .history-row-actions {
+    grid-column: 1;
+  }
+  .history-count {
+    margin-left: 0;
+  }
+  .history-filters {
+    flex-wrap: wrap;
+  }
+}

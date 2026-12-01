@@ -1,0 +1,459 @@
+{
+  "schema": "reviewed-augment-counter-bindings/v1",
+  "policy": "Only declared fN tooltip values. Extra bindings require an exact AugmentData AdditionalSpells reference, dedicated script, and the reviewed Riot buff tooltip. These are reported counter values, not inferred effect attribution.",
+  "rootInlineCounters": [
+    {
+      "augmentId": 384,
+      "expectedFragment": "@f1@ %i:SpellcraftRedShard%",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Red Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 384,
+      "expectedFragment": "@f2@ %i:SpellcraftBlueShard%",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Blue Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 384,
+      "expectedFragment": "@f3@ %i:SpellcraftGreenShard%",
+      "counter": {
+        "index": 2,
+        "variable": "f3",
+        "label": "Green Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 388,
+      "expectedFragment": "@f1@ %i:SpellcraftRedShard%",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Red Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 388,
+      "expectedFragment": "@f2@ %i:SpellcraftBlueShard%",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Blue Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 388,
+      "expectedFragment": "@f3@ %i:SpellcraftGreenShard%",
+      "counter": {
+        "index": 2,
+        "variable": "f3",
+        "label": "Green Shards",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 2018,
+      "expectedFragment": "current: @f1.1@ Ability Haste",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Ability Haste from Conversion",
+        "decimals": 1,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 2024,
+      "expectedFragment": "Gain @f1@ Ability Haste",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Ability Haste Gained",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1316,
+      "expectedFragment": "Gain @f2@ Movement Speed",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Movement Speed Gained",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1373,
+      "expectedFragment": "currently have @f3@ stacks",
+      "counter": {
+        "index": 2,
+        "variable": "f3",
+        "label": "Stacks",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1373,
+      "expectedFragment": "+ @f1@ Ability Haste",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Ability Haste Gained",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1373,
+      "expectedFragment": "+ @f2@% Movement Speed",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Movement Speed",
+        "decimals": null,
+        "unit": "percent",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1205,
+      "expectedFragment": "gain @f2@ Ability Power",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Ability Power Gained",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 2077,
+      "expectedFragment": "heals @f3@ Health",
+      "counter": {
+        "index": 2,
+        "variable": "f3",
+        "label": "Healing per Trigger",
+        "decimals": null,
+        "unit": "healing",
+        "kind": "healing-per-trigger",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 2083,
+      "expectedFragment": "Your @f1@ Teeth collection",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Teeth Collected",
+        "decimals": null,
+        "unit": "count",
+        "kind": "stacks",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 3016,
+      "expectedFragment": "+ @f2@ true damage",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Additional True Damage per Hit",
+        "decimals": null,
+        "unit": "damage",
+        "kind": "damage-per-hit",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1067,
+      "expectedFragment": "restores @f1@ Health",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Health Restored per Cast",
+        "decimals": null,
+        "unit": "healing",
+        "kind": "healing-per-cast",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1390,
+      "expectedFragment": "gained @f1@ AP.",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Ability Power Gained",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 2126,
+      "expectedFragment": "cooldown by @f2@ seconds",
+      "counter": {
+        "index": 1,
+        "variable": "f2",
+        "label": "Cooldown Reduction per Attack",
+        "decimals": null,
+        "unit": "seconds",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    },
+    {
+      "augmentId": 1007,
+      "expectedFragment": "(@f1@) Attack Damage",
+      "counter": {
+        "index": 0,
+        "variable": "f1",
+        "label": "Bonus Attack Damage",
+        "decimals": null,
+        "unit": "number",
+        "kind": "stat",
+        "scope": "reported-unspecified"
+      }
+    }
+  ],
+  "additionalTrackers": [
+    {
+      "augmentId": 1136,
+      "scriptName": "Augment_ARAM_SlapAround_Counter",
+      "tooltipKey": "Kiwi_SlapAround_Counter_Buff",
+      "expectedTooltip": "This unit gets Adaptive Force whenever they Immobilize or Ground an enemy but lose stacks on death.They currently have @f1@ Adaptive Force.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Adaptive Force",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 1353,
+      "scriptName": "Augment_ARAM_TankEngine_Counter",
+      "tooltipKey": "Kiwi_ARAM_TankEngine_Counter_Tooltip",
+      "expectedTooltip": "Grow bigger with each takedown, but lose stacks on death.You currently have @f1@ stacks and are @f2@ units large.This equals @f3@ Teemos. How very swole.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Stacks",
+          "decimals": null,
+          "unit": "count",
+          "kind": "stacks",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Current Size (units)",
+          "decimals": null,
+          "unit": "number",
+          "kind": "size",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 2,
+          "variable": "f3",
+          "label": "Current Size (Teemos)",
+          "decimals": null,
+          "unit": "number",
+          "kind": "size",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 1373,
+      "scriptName": "Augment_ShrinkEngine_Counter",
+      "tooltipKey": "Kiwi_ShrinkEngine_Counter_Tooltip",
+      "expectedTooltip": "Grow smaller with each takedown. The smaller you are, the faster you move and the more damage you deal. Lose stacks on Death.You currently have @f1@ stacks and are @f2@ units large.This equals @f3@ Teemos. How very smol.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Stacks",
+          "decimals": null,
+          "unit": "count",
+          "kind": "stacks",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Current Size (units)",
+          "decimals": null,
+          "unit": "number",
+          "kind": "size",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 2,
+          "variable": "f3",
+          "label": "Current Size (Teemos)",
+          "decimals": null,
+          "unit": "number",
+          "kind": "size",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 1375,
+      "scriptName": "Augment_SoulEater_Counter",
+      "tooltipKey": "Kiwi_Augment_SoulEater_Counter_Tooltip",
+      "expectedTooltip": "You have collected @f1@ Souls and have gained @f2@ bonus Health.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Souls Collected",
+          "decimals": null,
+          "unit": "count",
+          "kind": "stacks",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Bonus Health Gained",
+          "decimals": null,
+          "unit": "number",
+          "kind": "bonus-health",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 1390,
+      "scriptName": "Augment_ARAM_PhenomenalEvil_Counter",
+      "tooltipKey": "Kiwi_Augment_PhenomenalEvil_Counter_Tooltip",
+      "expectedTooltip": "This unit has acquired @f1@ AP!",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Ability Power Gained",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 2076,
+      "scriptName": "Augment_TitansPulse_Counter",
+      "tooltipKey": "Kiwi_TitansPulse_Counter",
+      "expectedTooltip": "You have gained @f1@ Bonus Armor and @f2@ Bonus Magic Resistance.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Bonus Armor",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Bonus Magic Resistance",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        }
+      ]
+    },
+    {
+      "augmentId": 2083,
+      "scriptName": "Augment_BurstingTeeth_Counter",
+      "tooltipKey": "Kiwi_Augment_BurstingTeeth_Counter_Tooltip",
+      "expectedTooltip": "You have gathered @f1@ Teeth from Bursting Enemy Champions.This beautiful collection grants you @f2@ Lethality and @f3@ Magic Penetration.",
+      "counters": [
+        {
+          "index": 0,
+          "variable": "f1",
+          "label": "Teeth Collected",
+          "decimals": null,
+          "unit": "count",
+          "kind": "stacks",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 1,
+          "variable": "f2",
+          "label": "Lethality",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        },
+        {
+          "index": 2,
+          "variable": "f3",
+          "label": "Magic Penetration",
+          "decimals": null,
+          "unit": "number",
+          "kind": "stat",
+          "scope": "reported-unspecified"
+        }
+      ]
+    }
+  ]
+}

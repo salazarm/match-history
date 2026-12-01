@@ -1,0 +1,152 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { syncHistory } from "../../api/client";
+import { useUiStore } from "../../app/store";
+import { HistorySchema } from "../../domain/model";
+import { filterHistory, History, IndividualRow } from "./History";
+
+const fixture = HistorySchema.parse({
+  schema: "league-history/v1",
+  updatedAt: "revision-one",
+  matches: Array.from({ length: 17 }, (_, i) => ({
+    matchId: `NA1_${i + 1}`,
+    build: "16.23.841.8428",
+    graphReady: i % 2 === 0,
+    damageInstancesReady: i % 3 === 0,
+    summary: {
+      durationSeconds: 600,
+      queueId: 2400,
+      selfParticipantId: 1,
+      participants: [
+        {
+          id: 1,
+          champion: "Ashe",
+          summonerName: "Player#NA",
+          team: 100,
+          kills: 3,
+          deaths: 1,
+          assists: 5,
+          championDamage: 5000,
+          win: i % 2 === 0,
+        },
+        {
+          id: 2,
+          champion: "Lux",
+          summonerName: "Opponent#NA",
+          team: 200,
+          kills: 1,
+          deaths: 3,
+          assists: 0,
+          championDamage: 4000,
+          win: i % 2 !== 0,
+        },
+      ],
+    },
+  })),
+});
+vi.mock("../../api/resources", () => ({
+  useHistory: () => ({ data: fixture, isPending: false, error: null, refetch: vi.fn() }),
+  useCatalog: () => ({ data: undefined }),
+  matchKey: (id: string) => ["match", id],
+}));
+vi.mock("../../api/assets", () => ({ warmMatch: vi.fn() }));
+vi.mock("../../api/client", () => ({
+  getMatch: vi.fn(),
+  requestAnalysis: vi.fn(),
+  syncHistory: vi.fn(),
+}));
+
+beforeEach(() =>
+  useUiStore.setState({
+    history: {
+      search: "",
+      availability: "all",
+      outcome: "all",
+      mode: "all",
+      page: 0,
+      scroll: 0,
+      filtersOpen: false,
+    },
+    progress: {},
+    toasts: [],
+  }),
+);
+function mount() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <History />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+describe("history", () => {
+  it("reports exactly what an explicit sync refreshed", async () => {
+    vi.mocked(syncHistory).mockResolvedValue({ addedIds: ["NA1_18"], changedIds: ["NA1_1"] });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "History updated · 1 new game · 1 refreshed",
+      ),
+    );
+    expect(useUiStore.getState().toasts.some((toast) => toast.message.includes("1 new game"))).toBe(
+      true,
+    );
+  });
+  it("combines readiness, result, mode and search filters", () => {
+    expect(
+      filterHistory(fixture.matches, {
+        search: "ashe",
+        availability: "instances",
+        outcome: "victory",
+        mode: "2400",
+      }).map((row) => row.matchId),
+    ).toEqual(["NA1_1", "NA1_7", "NA1_13"]);
+    expect(
+      filterHistory(fixture.matches, {
+        search: "absent",
+        availability: "all",
+        outcome: "all",
+        mode: "all",
+      }),
+    ).toEqual([]);
+  });
+  it("uses fifteen rows per page and resets pagination on search", () => {
+    mount();
+    expect(screen.getAllByTestId("history-row")).toHaveLength(15);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getAllByTestId("history-row")).toHaveLength(2);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search match history" }), {
+      target: { value: "NA1_17" },
+    });
+    expect(screen.getAllByTestId("history-row")).toHaveLength(1);
+    expect(screen.getByText("1 / 1")).toBeTruthy();
+  });
+  it("shows inline damage/KDA and highlights the self portrait", () => {
+    const row = fixture.matches[0];
+    if (!row) throw Error("Missing fixture");
+    render(
+      <MemoryRouter>
+        <IndividualRow row={row} onWarm={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("5,000")).toBeTruthy();
+    expect(screen.getByText("3/1/5")).toBeTruthy();
+    expect(screen.getByTitle("Player#NA, you").className).toContain("history-self");
+    expect(screen.getByRole("link", { name: "Match details" }).getAttribute("href")).toBe(
+      "/matches/NA1_1.html",
+    );
+  });
+  it("keeps the list DOM and scroll position when progress changes", () => {
+    const view = mount(),
+      list = view.container.querySelector(".history-list");
+    if (!(list instanceof HTMLElement)) throw Error("Missing list");
+    list.scrollTop = 120;
+    useUiStore.getState().setProgress("NA1_1", { status: "analyzing", message: "Analyzing" });
+    expect(view.container.querySelector(".history-list")).toBe(list);
+    expect(list.scrollTop).toBe(120);
+  });
+});

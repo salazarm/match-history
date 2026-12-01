@@ -1,0 +1,32 @@
+{
+  "name": "match-history",
+  "version": "0.5.0",
+  "private": true,
+  "description": "League of Legends match history and replay analysis desktop application",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=11.25.0 <12"
+  },
+  "scripts": {
+    "dev": "pnpm --dir frontend dev",
+    "dev:desktop": "pnpm --dir desktop start",
+    "build": "pnpm --dir frontend build",
+    "build:desktop": "pnpm build && python desktop/tools/prepare_bundle.py && pnpm --dir desktop dist:win",
+    "typecheck": "pnpm --dir frontend typecheck",
+    "lint": "pnpm lint:web && pnpm lint:python",
+    "lint:web": "biome check --error-on-warnings .",
+    "lint:python": "python -m ruff check .",
+    "lint:fix": "biome check --write . && python -m ruff check --fix .",
+    "format": "biome format --write . && python -m ruff format .",
+    "format:check": "biome format . && python -m ruff format --check .",
+    "test": "pnpm test:frontend && pnpm test:desktop && pnpm test:python",
+    "test:frontend": "pnpm --dir frontend test",
+    "test:desktop": "node --test desktop/*.test.cjs",
+    "test:python": "python -m unittest discover -q",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9"
+  }
+}

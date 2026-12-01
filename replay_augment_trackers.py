@@ -1,163 +1,171 @@
 """Exact-build recorded augment tooltip counters; no hit-based reconstruction."""
+
 import hashlib
 import json
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ASSET = HERE / 'assets/replay-augment-trackers-16.23.json'
-PROFILE = json.loads(ASSET.read_text())['tooltip']
+ASSET = HERE / "assets/replay-augment-trackers-16.23.json"
+PROFILE = json.loads(ASSET.read_text())["tooltip"]
 PROTOCOL = json.loads(ASSET.read_text())
-METADATA_PATH = HERE / 'assets/augment-tracker-metadata-16.23.json'
+METADATA_PATH = HERE / "assets/augment-tracker-metadata-16.23.json"
 METADATA = json.loads(METADATA_PATH.read_text())
-REVISION = hashlib.sha256(Path(__file__).read_bytes() + ASSET.read_bytes() + METADATA_PATH.read_bytes()).hexdigest()[:20]
+REVISION = hashlib.sha256(
+    Path(__file__).read_bytes() + ASSET.read_bytes() + METADATA_PATH.read_bytes()
+).hexdigest()[:20]
 
 
 def _varuint(payload, cursor, mapping):
     value = 0
     for shift in range(0, 35, 7):
         if cursor >= len(payload):
-            raise ValueError('Truncated augment scalar')
+            raise ValueError("Truncated augment scalar")
         part = mapping[payload[cursor]]
         cursor += 1
         value |= (part & 127) << shift
         if not part & 128:
-            if value > 0xffffffff:
-                raise ValueError('Oversized augment scalar')
+            if value > 0xFFFFFFFF:
+                raise ValueError("Oversized augment scalar")
             return value, cursor
-    raise ValueError('Overlong augment scalar')
+    raise ValueError("Overlong augment scalar")
 
 
 def _selector(expression, header):
     if isinstance(expression, int):
         return expression
     kind = expression[0]
-    if kind == 'byte':
+    if kind == "byte":
         return header[expression[1]]
-    if kind == 'shr':
+    if kind == "shr":
         return _selector(expression[1], header) >> expression[2]
-    if kind == 'and':
+    if kind == "and":
         return _selector(expression[1], header) & expression[2]
-    if kind == 'sum':
+    if kind == "sum":
         return _selector(expression[1], header) + _selector(expression[2], header) * expression[3]
-    raise ValueError('Invalid augment grammar selector')
+    raise ValueError("Invalid augment grammar selector")
 
 
 def _consume_buff_metadata(payload, cursor, profile):
-    grammar = profile['grammar']
-    end = cursor + grammar['headerBytes']
+    grammar = profile["grammar"]
+    end = cursor + grammar["headerBytes"]
     if end > len(payload):
-        raise ValueError('Truncated buff metadata header')
+        raise ValueError("Truncated buff metadata header")
     header = payload[cursor:end]
     cursor = end
-    node_id = grammar['start']
-    for _ in range(len(grammar['nodes']) + 1):
-        node = grammar['nodes'][node_id]
-        if node.get('done'):
+    node_id = grammar["start"]
+    for _ in range(len(grammar["nodes"]) + 1):
+        node = grammar["nodes"][node_id]
+        if node.get("done"):
             return cursor
-        if 'selector' in node:
-            node_id = node['cases'][_selector(node['selector'], header)]
+        if "selector" in node:
+            node_id = node["cases"][_selector(node["selector"], header)]
             continue
-        if 'test' in node:
-            byte, mask = node['test']
-            node_id = node['yes'] if header[byte] & mask else node['no']
+        if "test" in node:
+            byte, mask = node["test"]
+            node_id = node["yes"] if header[byte] & mask else node["no"]
             continue
-        if 'read' in node:
-            reader = profile['readers'][node['helper']]
-            if reader['kind'] == 'varuint':
-                _, cursor = _varuint(payload, cursor, reader['bytes'])
+        if "read" in node:
+            reader = profile["readers"][node["helper"]]
+            if reader["kind"] == "varuint":
+                _, cursor = _varuint(payload, cursor, reader["bytes"])
             else:
-                end = cursor + reader['size']
+                end = cursor + reader["size"]
                 if end > len(payload):
-                    raise ValueError('Truncated buff metadata field')
-                if 'validBytes' in reader and not reader['validBytes'][payload[cursor]]:
-                    raise ValueError('Invalid buff metadata enum')
+                    raise ValueError("Truncated buff metadata field")
+                if "validBytes" in reader and not reader["validBytes"][payload[cursor]]:
+                    raise ValueError("Invalid buff metadata enum")
                 cursor = end
-        node_id = node['next']
-    raise ValueError('Buff metadata grammar did not terminate')
+        node_id = node["next"]
+    raise ValueError("Buff metadata grammar did not terminate")
 
 
-def decode_buff_add(payload, *, build='16.23.841.8428'):
+def decode_buff_add(payload, *, build="16.23.841.8428"):
     """Read the complete bounded identity prefix through the buff slot.
 
     Remaining fields describe presentation/modifiers and are not interpreted.
     Prefix boundaries and identity values are verified against the native reader.
     """
-    if build not in PROTOCOL['builds']:
-        raise ValueError('Unsupported augment decoder build')
-    profile = PROTOCOL['buffAdd']
-    grammar = profile['grammar']
-    cursor = grammar['headerBytes']
+    if build not in PROTOCOL["builds"]:
+        raise ValueError("Unsupported augment decoder build")
+    profile = PROTOCOL["buffAdd"]
+    grammar = profile["grammar"]
+    cursor = grammar["headerBytes"]
     if len(payload) < cursor:
-        raise ValueError('Truncated buff header')
+        raise ValueError("Truncated buff header")
     header = payload[:cursor]
     fields = {}
-    node_id = grammar['start']
+    node_id = grammar["start"]
     al = 0
-    for _ in range(len(grammar['nodes']) + 1):
-        node = grammar['nodes'][node_id]
-        if node.get('done'):
+    for _ in range(len(grammar["nodes"]) + 1):
+        node = grammar["nodes"][node_id]
+        if node.get("done"):
             if not all(key in fields for key in (24, 32, 56)):
-                raise ValueError('Missing buff identity')
-            return {'hash': fields[24], 'source': fields[32], 'slot': fields[56], 'prefixBytes': cursor}
-        if 'selector' in node:
-            node_id = node['cases'][_selector(node['selector'], header)]
+                raise ValueError("Missing buff identity")
+            return {
+                "hash": fields[24],
+                "source": fields[32],
+                "slot": fields[56],
+                "prefixBytes": cursor,
+            }
+        if "selector" in node:
+            node_id = node["cases"][_selector(node["selector"], header)]
             continue
-        if 'test' in node:
-            byte, mask = node['test']
-            node_id = node['yes'] if header[byte] & mask else node['no']
+        if "test" in node:
+            byte, mask = node["test"]
+            node_id = node["yes"] if header[byte] & mask else node["no"]
             continue
-        if 'al' in node:
-            al = node['al']
-        if 'constantField' in node:
-            fields[node['constantField']] = node['value']
-        if node.get('storeSlot'):
-            fields[56] = profile['slotStorageGetter'][al]
-        if 'read' in node:
-            field = node['read']
-            helper = node['helper']
+        if "al" in node:
+            al = node["al"]
+        if "constantField" in node:
+            fields[node["constantField"]] = node["value"]
+        if node.get("storeSlot"):
+            fields[56] = profile["slotStorageGetter"][al]
+        if "read" in node:
+            field = node["read"]
+            helper = node["helper"]
             value = None
-            if helper == 'inline-varuint':
-                _, cursor = _varuint(payload, cursor, profile['inlineBytes'])
+            if helper == "inline-varuint":
+                _, cursor = _varuint(payload, cursor, profile["inlineBytes"])
             elif field == 40:
-                count, cursor = _varuint(payload, cursor, profile['metadataCountBytes'])
-                if count > (len(payload) - cursor) // profile['metadata']['grammar']['headerBytes']:
-                    raise ValueError('Invalid buff metadata count')
+                count, cursor = _varuint(payload, cursor, profile["metadataCountBytes"])
+                if count > (len(payload) - cursor) // profile["metadata"]["grammar"]["headerBytes"]:
+                    raise ValueError("Invalid buff metadata count")
                 for _ in range(count):
-                    cursor = _consume_buff_metadata(payload, cursor, profile['metadata'])
+                    cursor = _consume_buff_metadata(payload, cursor, profile["metadata"])
             else:
-                reader = profile['readers'][helper]
-                if reader['kind'] == 'fixed':
-                    cursor += reader['size']
+                reader = profile["readers"][helper]
+                if reader["kind"] == "fixed":
+                    cursor += reader["size"]
                     if cursor > len(payload):
-                        raise ValueError('Truncated buff float')
-                elif reader['kind'] == 'byte':
-                    if cursor >= len(payload) or not reader['valid'][payload[cursor]]:
-                        raise ValueError('Invalid buff byte')
-                    value = reader['bytes'][payload[cursor]]
+                        raise ValueError("Truncated buff float")
+                elif reader["kind"] == "byte":
+                    if cursor >= len(payload) or not reader["valid"][payload[cursor]]:
+                        raise ValueError("Invalid buff byte")
+                    value = reader["bytes"][payload[cursor]]
                     cursor += 1
                 else:
-                    value, cursor = _varuint(payload, cursor, reader['bytes'])
-                    if field == 32 and value & 0xffffff:
+                    value, cursor = _varuint(payload, cursor, reader["bytes"])
+                    if field == 32 and value & 0xFFFFFF:
                         value ^= 0x40000000
                 if field in (24, 32, 56):
                     fields[field] = value
-            node_id = node['next']
+            node_id = node["next"]
             continue
-        node_id = node['next']
-    raise ValueError('Buff identity grammar did not terminate')
+        node_id = node["next"]
+    raise ValueError("Buff identity grammar did not terminate")
 
 
-def decode_tooltip_updates(payload, *, build='16.23.841.8428'):
-    if build not in PROTOCOL['builds']:
-        raise ValueError('Unsupported tooltip decoder build')
+def decode_tooltip_updates(payload, *, build="16.23.841.8428"):
+    if build not in PROTOCOL["builds"]:
+        raise ValueError("Unsupported tooltip decoder build")
     cursor = 0
 
     def byte():
         nonlocal cursor
         if cursor >= len(payload):
-            raise ValueError('Truncated tooltip packet')
+            raise ValueError("Truncated tooltip packet")
         value = payload[cursor]
         cursor += 1
         return value
@@ -168,173 +176,248 @@ def decode_tooltip_updates(payload, *, build='16.23.841.8428'):
             part = table[byte()]
             value |= (part & 127) << shift
             if not part & 128:
-                if value > 0xffffffff:
-                    raise ValueError('Oversized tooltip integer')
+                if value > 0xFFFFFFFF:
+                    raise ValueError("Oversized tooltip integer")
                 return value
-        raise ValueError('Overlong tooltip integer')
+        raise ValueError("Overlong tooltip integer")
 
     def field(case):
-        if 'constant' in case:
-            return case['constant']
-        reader = PROFILE['readers'][case['helper']]
-        if reader['kind'] == 'varuint':
-            return varuint(reader['bytes'])
-        decoded = bytes(reader['bytes'][byte()] for _ in range(4))
-        return struct.unpack('<f', decoded)[0]
+        if "constant" in case:
+            return case["constant"]
+        reader = PROFILE["readers"][case["helper"]]
+        if reader["kind"] == "varuint":
+            return varuint(reader["bytes"])
+        decoded = bytes(reader["bytes"][byte()] for _ in range(4))
+        return struct.unpack("<f", decoded)[0]
 
     def child():
         header = byte()
         selector = header & 7
-        case = PROFILE['indexCases'][selector]
-        index = PROFILE['indexBytes'][str(selector)][byte()] if case.get('wire') else case['constant']
+        case = PROFILE["indexCases"][selector]
+        index = (
+            PROFILE["indexBytes"][str(selector)][byte()] if case.get("wire") else case["constant"]
+        )
         if index > 15:
-            raise ValueError('Tooltip variable index outside array')
-        value = field(PROFILE['valueCases'][(header >> 3) & 7])
+            raise ValueError("Tooltip variable index outside array")
+        value = field(PROFILE["valueCases"][(header >> 3) & 7])
         return [index, value]
 
     result = []
     if byte() & 1:
-        count = varuint(PROFILE['outerCountBytes'])
+        count = varuint(PROFILE["outerCountBytes"])
         if count > 4096:
-            raise ValueError('Oversized tooltip record count')
+            raise ValueError("Oversized tooltip record count")
         for _ in range(count):
             first, second = byte(), byte()
-            mode = varuint(PROFILE['modeBytes']) if first & 1 else 0
-            slot = field(PROFILE['mainCases']['slot'][second & 7])
-            owner = field(PROFILE['mainCases']['owner'][(first >> 1) & 7])
-            if 'helper' in PROFILE['mainCases']['owner'][(first >> 1) & 7] and owner & 0xffffff:
+            mode = varuint(PROFILE["modeBytes"]) if first & 1 else 0
+            slot = field(PROFILE["mainCases"]["slot"][second & 7])
+            owner = field(PROFILE["mainCases"]["owner"][(first >> 1) & 7])
+            if "helper" in PROFILE["mainCases"]["owner"][(first >> 1) & 7] and owner & 0xFFFFFF:
                 owner ^= 0x40000000
             values = []
             if first & 16:
-                length = varuint(PROFILE['childCountBytes'])
+                length = varuint(PROFILE["childCountBytes"])
                 if length > 16:
-                    raise ValueError('Oversized tooltip variable count')
+                    raise ValueError("Oversized tooltip variable count")
                 values = [child() for _ in range(length)][::-1]
-            flags = field(PROFILE['mainCases']['flags'][first >> 5])
-            result.append({'mode': mode, 'owner': owner, 'slot': slot, 'hideMask': flags, 'values': values})
+            flags = field(PROFILE["mainCases"]["flags"][first >> 5])
+            result.append(
+                {"mode": mode, "owner": owner, "slot": slot, "hideMask": flags, "values": values}
+            )
     if cursor != len(payload):
-        raise ValueError('Unconsumed tooltip packet bytes')
+        raise ValueError("Unconsumed tooltip packet bytes")
     return result[::-1]
 
 
 def decode_buff_remove(payload):
     if len(payload) < 2:
-        raise ValueError('Truncated buff remove header')
-    profile = PROTOCOL['buffRemove']
-    header = int.from_bytes(payload[:2], 'little')
+        raise ValueError("Truncated buff remove header")
+    profile = PROTOCOL["buffRemove"]
+    header = int.from_bytes(payload[:2], "little")
     cursor = 2
     result = {}
-    for name, selector in (('word', (header >> 6) & 7), ('time', header & 7), ('slot', (header >> 3) & 7)):
-        case = profile['fields'][name][selector]
-        if 'constant' in case:
-            result[name] = case['constant']
+    for name, selector in (
+        ("word", (header >> 6) & 7),
+        ("time", header & 7),
+        ("slot", (header >> 3) & 7),
+    ):
+        case = profile["fields"][name][selector]
+        if "constant" in case:
+            result[name] = case["constant"]
             continue
-        reader = profile['readers'][case['reader']]
-        if reader['kind'] == 'varuint':
-            value, cursor = _varuint(payload, cursor, reader['bytes'])
+        reader = profile["readers"][case["reader"]]
+        if reader["kind"] == "varuint":
+            value, cursor = _varuint(payload, cursor, reader["bytes"])
         else:
-            length = 4 if reader['kind'] == 'float' else 1
+            length = 4 if reader["kind"] == "float" else 1
             if cursor + length > len(payload):
-                raise ValueError('Truncated buff remove field')
-            decoded = bytes(reader['bytes'][b] for b in payload[cursor:cursor + length])
+                raise ValueError("Truncated buff remove field")
+            decoded = bytes(reader["bytes"][b] for b in payload[cursor : cursor + length])
             cursor += length
-            value = struct.unpack('<f', decoded)[0] if length == 4 else decoded[0]
+            value = struct.unpack("<f", decoded)[0] if length == 4 else decoded[0]
         result[name] = value
     if cursor != len(payload):
-        raise ValueError('Unconsumed buff remove payload')
-    return {'hash': result['word'], 'slot': result['slot']}
+        raise ValueError("Unconsumed buff remove payload")
+    return {"hash": result["word"], "slot": result["slot"]}
 
 
 def _footer_identity_order(path, participants, expected_build=None):
     """Reconcile replay order with caller IDs without assuming backend ordering."""
-    with Path(path).open('rb') as stream:
+    with Path(path).open("rb") as stream:
         if expected_build is not None:
             header = stream.read(15)
-            if len(header) != 15 or header[:6] != b'RIOT\x02\x00' or not 1 <= header[14] <= 80:
-                raise ValueError('Invalid augment replay header')
-            if stream.read(header[14]).decode('ascii') != expected_build:
-                raise ValueError('Augment replay build does not match its source')
+            if len(header) != 15 or header[:6] != b"RIOT\x02\x00" or not 1 <= header[14] <= 80:
+                raise ValueError("Invalid augment replay header")
+            if stream.read(header[14]).decode("ascii") != expected_build:
+                raise ValueError("Augment replay build does not match its source")
         size = stream.seek(0, 2)
         if size < 32:
-            raise ValueError('Truncated replay footer')
+            raise ValueError("Truncated replay footer")
         stream.seek(-4, 2)
-        length = struct.unpack('<I', stream.read(4))[0]
+        length = struct.unpack("<I", stream.read(4))[0]
         if not 0 < length <= min(size - 4, 8 * 1024 * 1024):
-            raise ValueError('Invalid replay footer length')
+            raise ValueError("Invalid replay footer length")
         stream.seek(-4 - length, 2)
         footer = json.loads(stream.read(length))
-    raw = footer.get('statsJson')
+    raw = footer.get("statsJson")
     raw = json.loads(raw) if isinstance(raw, str) else raw
     if not isinstance(raw, list) or len(raw) != len(participants):
-        raise ValueError('Augment replay roster size mismatch')
+        raise ValueError("Augment replay roster size mismatch")
 
     def fingerprint(team, champion, name):
-        return (int(team), str(champion).casefold(), str(name).split('#', 1)[0].casefold())
+        return (int(team), str(champion).casefold(), str(name).split("#", 1)[0].casefold())
 
     targets = {}
     for person in participants:
-        key = fingerprint(person['team'], person['champion'], person['summonerName'])
+        key = fingerprint(person["team"], person["champion"], person["summonerName"])
         if key in targets:
-            raise ValueError('Ambiguous augment participant identity')
-        targets[key] = person['id']
+            raise ValueError("Ambiguous augment participant identity")
+        targets[key] = person["id"]
     ordered = []
     short_targets = {}
     for person in participants:
-        short_targets.setdefault((int(person['team']), person['champion'].casefold()), []).append(person['id'])
+        short_targets.setdefault((int(person["team"]), person["champion"].casefold()), []).append(
+            person["id"]
+        )
     short_counts = {}
     for person in raw:
-        short = (int(person['TEAM']), person['SKIN'].casefold())
+        short = (int(person["TEAM"]), person["SKIN"].casefold())
         short_counts[short] = short_counts.get(short, 0) + 1
     for person in raw:
-        key = fingerprint(person['TEAM'], person['SKIN'], person.get('RIOT_ID_GAME_NAME') or person.get('NAME') or 'Unknown player')
+        key = fingerprint(
+            person["TEAM"],
+            person["SKIN"],
+            person.get("RIOT_ID_GAME_NAME") or person.get("NAME") or "Unknown player",
+        )
         if key not in targets:
             # Footer strings can contain U+FFFD where the backend retained the
             # name. A unique champion on that team still identifies one player.
             short = key[:2]
             candidates = short_targets.get(short, [])
             if short_counts[short] != 1 or len(candidates) != 1:
-                raise ValueError('Augment replay participant identity mismatch')
+                raise ValueError("Augment replay participant identity mismatch")
             ordered.append(candidates[0])
         else:
             ordered.append(targets[key])
     if len(set(ordered)) != len(ordered):
-        raise ValueError('Duplicate augment replay participant identity')
+        raise ValueError("Duplicate augment replay participant identity")
     return ordered
+
+
+def _counter_bindings(metadata):
+    if not metadata:
+        return []
+    bindings = []
+    if metadata.get("counters"):
+        bindings.append({"spellHash": metadata["rootSpellHash"], "counters": metadata["counters"]})
+    bindings.extend(
+        binding for binding in metadata.get("additionalTrackers", []) if binding.get("counters")
+    )
+    return bindings
 
 
 def extract_replay_augment_trackers(path, build, participants, *, selected_augments=None):
     """Join recorded mode1 tooltip values to exact selected augment buff lifetimes."""
-    result = {'schema': 'league-augment-trackers/v1', 'revision': REVISION,
-              'status': 'unsupported', 'players': [], 'provenance': {'build': build}}
+    result = {
+        "schema": "league-augment-trackers/v1",
+        "revision": REVISION,
+        "status": "unsupported",
+        "players": [],
+        "provenance": {"build": build},
+    }
     people = list(participants)
     if not people or len(people) > 128:
-        raise ValueError('Invalid augment comparison roster')
-    selected_augments = selected_augments if selected_augments is not None else {p['id']: p.get('augments', []) for p in people}
+        raise ValueError("Invalid augment comparison roster")
+    selected_augments = (
+        selected_augments
+        if selected_augments is not None
+        else {p["id"]: p.get("augments", []) for p in people}
+    )
     selected = {}
+
     def without_counter(augment_id):
-        known = METADATA['augments'].get(str(augment_id), {}).get('metadataStatus') == 'verified'
-        return {'augmentId': augment_id, 'status': 'no-tracker' if known else 'metadata-unavailable', 'metrics': [],
-                'reason': 'No damage counter declared for this augment' if known else 'Counter metadata not verified for this augment'}
+        known = METADATA["augments"].get(str(augment_id), {}).get("metadataStatus") == "verified"
+        return {
+            "augmentId": augment_id,
+            "status": "no-tracker" if known else "metadata-unavailable",
+            "metrics": [],
+            "reason": "No damage counter declared for this augment"
+            if known
+            else "Counter metadata not verified for this augment",
+        }
+
     for person in people:
-        ids = selected_augments.get(person['id'], selected_augments.get(str(person['id']), []))
+        ids = selected_augments.get(person["id"], selected_augments.get(str(person["id"]), []))
         if not isinstance(ids, (list, tuple)):
-            raise ValueError('Invalid selected augment list')
-        selected[person['id']] = list(dict.fromkeys(int(value) for value in ids if value is not None and int(value) > 0))
-    if build not in PROTOCOL['builds'] or build not in METADATA['builds']:
-        result['players'] = [{'participantId': person['id'], 'augments': [
-            {'augmentId': augment_id, 'status': 'unsupported', 'metrics': [],
-             'reason': 'Replay build has no verified augment tracker decoder'}
-            for augment_id in selected[person['id']]]} for person in people]
+            raise ValueError("Invalid selected augment list")
+        selected[person["id"]] = list(
+            dict.fromkeys(int(value) for value in ids if value is not None and int(value) > 0)
+        )
+    if build not in PROTOCOL["builds"] or build not in METADATA["builds"]:
+        result["players"] = [
+            {
+                "participantId": person["id"],
+                "augments": [
+                    {
+                        "augmentId": augment_id,
+                        "status": "unsupported",
+                        "metrics": [],
+                        "reason": "Replay build has no verified augment tracker decoder",
+                    }
+                    for augment_id in selected[person["id"]]
+                ],
+            }
+            for person in people
+        ]
         return result
-    if not any(METADATA['augments'].get(str(augment_id), {}).get('counters')
-               for ids in selected.values() for augment_id in ids):
-        result['status'] = 'partial' if any(METADATA['augments'].get(str(augment_id), {}).get('metadataStatus') != 'verified'
-                                          for ids in selected.values() for augment_id in ids) else 'available'
-        result['players'] = [{'participantId': person['id'], 'augments': [
-            without_counter(augment_id)
-            for augment_id in selected[person['id']]]} for person in people]
-        result['provenance'].update({'values': 'recorded-tooltip-variables',
-                                     'coverage': 'bundled-declarations-only', 'reason': 'No declared trackers for selected augments'})
+    if not any(
+        _counter_bindings(METADATA["augments"].get(str(augment_id)))
+        for ids in selected.values()
+        for augment_id in ids
+    ):
+        result["status"] = (
+            "partial"
+            if any(
+                METADATA["augments"].get(str(augment_id), {}).get("metadataStatus") != "verified"
+                for ids in selected.values()
+                for augment_id in ids
+            )
+            else "available"
+        )
+        result["players"] = [
+            {
+                "participantId": person["id"],
+                "augments": [without_counter(augment_id) for augment_id in selected[person["id"]]],
+            }
+            for person in people
+        ]
+        result["provenance"].update(
+            {
+                "values": "recorded-tooltip-variables",
+                "coverage": "bundled-declarations-only",
+                "reason": "No declared trackers for selected augments",
+            }
+        )
         return result
     ordered = _footer_identity_order(path, people, expected_build=build)
     from adapters import iter_blocks
@@ -351,25 +434,38 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 seen_packets.add(identity)
                 packets.append((time, len(packets), kind, packet_id, sender, payload))
     if roster[973] != roster[1214] or len(roster[973]) != len(ordered):
-        raise ValueError('Unverified augment entity roster')
+        raise ValueError("Unverified augment entity roster")
     entities = dict(zip(sorted(roster[973]), ordered))
     events = []
     counts = {631: 0, 817: 0, 838: 0}
     for time, order, kind, packet_id, sender, payload in packets:
         if not math.isfinite(time) or time < 0:
-            raise ValueError('Invalid augment event time')
+            raise ValueError("Invalid augment event time")
         if packet_id == 817:
             for entry in decode_tooltip_updates(payload, build=build):
-                if entry['owner'] in entities and entry['mode'] == 1:
-                    for index, value in entry['values']:
+                if entry["owner"] in entities and entry["mode"] == 1:
+                    for index, value in entry["values"]:
                         if not math.isfinite(value):
-                            raise ValueError('Nonfinite augment counter')
-                    events.append((time, order, 2, 'values', entry['owner'], entry))
+                            raise ValueError("Nonfinite augment counter")
+                    events.append((time, order, 2, "values", entry["owner"], entry))
             counts[817] += 1
         elif sender in entities:
-            entry = decode_buff_add(payload, build=build) if packet_id == 631 else decode_buff_remove(payload)
-            entry['snapshot'] = kind == 2
-            events.append((time, order, 0 if packet_id == 631 else 1, 'add' if packet_id == 631 else 'remove', sender, entry))
+            entry = (
+                decode_buff_add(payload, build=build)
+                if packet_id == 631
+                else decode_buff_remove(payload)
+            )
+            entry["snapshot"] = kind == 2
+            events.append(
+                (
+                    time,
+                    order,
+                    0 if packet_id == 631 else 1,
+                    "add" if packet_id == 631 else "remove",
+                    sender,
+                    entry,
+                )
+            )
             counts[packet_id] += 1
     # Keyframes may be stored after newer stream events. Timeline order owns state.
     events.sort(key=lambda event: (event[0], event[1]))
@@ -377,64 +473,149 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
     hash_to_augments = {}
     for entity, participant in entities.items():
         for augment_id in selected[participant]:
-            metadata = METADATA['augments'].get(str(augment_id))
-            if metadata and metadata.get('counters'):
-                rows[(entity, augment_id)] = {'metadata': metadata, 'values': {}, 'boundAt': None}
-                hash_to_augments.setdefault((entity, metadata['rootSpellHash']), []).append(augment_id)
+            metadata = METADATA["augments"].get(str(augment_id))
+            bindings = _counter_bindings(metadata)
+            if bindings:
+                groups = {}
+                for binding in bindings:
+                    binding_hash = binding["spellHash"]
+                    groups[binding_hash] = {"counters": binding["counters"], "instances": []}
+                    hash_to_augments.setdefault((entity, binding_hash), []).append(
+                        (augment_id, binding_hash)
+                    )
+                rows[(entity, augment_id)] = {"metadata": metadata, "bindings": groups}
     active = {}
-    for time, order, priority, operation, entity, entry in events:
-        key = (entity, entry['slot'])
-        if operation == 'add':
+    for observation_order, (time, order, priority, operation, entity, entry) in enumerate(events):
+        key = (entity, entry["slot"])
+        if operation == "add":
             prior = active.get(key)
-            if entry['snapshot'] and prior and prior['hash'] == entry['hash']:
+            if entry["snapshot"] and prior and prior["hash"] == entry["hash"]:
                 continue
+            if prior:
+                prior["instance"]["ended"] = True
             active.pop(key, None)
-            candidates = hash_to_augments.get((entity, entry['hash']), [])
+            candidates = hash_to_augments.get((entity, entry["hash"]), [])
             if len(candidates) == 1:
-                augment_id = candidates[0]
-                rows[(entity, augment_id)]['values'] = {}
-                rows[(entity, augment_id)]['boundAt'] = time
-                active[key] = {'hash': entry['hash'], 'augmentId': augment_id, 'startedAt': time}
-        elif operation == 'remove':
-            if key in active and active[key]['hash'] == entry['hash']:
-                if active[key]['startedAt'] == time:
+                augment_id, binding_hash = candidates[0]
+                instance = {"values": {}, "startedAt": time, "ended": False}
+                rows[(entity, augment_id)]["bindings"][binding_hash]["instances"].append(instance)
+                active[key] = {"hash": entry["hash"], "augmentId": augment_id, "instance": instance}
+        elif operation == "remove":
+            if key in active and active[key]["hash"] == entry["hash"]:
+                instance = active[key]["instance"]
+                if instance["startedAt"] == time:
                     # Same-hash removal at the birth timestamp cannot prove
                     # which instance it names. Retain no ambiguous values.
-                    rows[(entity, active[key]['augmentId'])]['values'] = {}
+                    instance["values"] = {}
+                instance["ended"] = True
                 active.pop(key)
         elif key in active:
             bound = active[key]
-            state = rows[(entity, bound['augmentId'])]
-            for index, value in entry['values']:
-                state['values'][index] = (value, time)
+            for index, value in entry["values"]:
+                bound["instance"]["values"][index] = (value, time, observation_order)
     incomplete = False
+    binding_coverage = []
     for entity, participant in entities.items():
         augments = []
         for augment_id in selected[participant]:
             state = rows.get((entity, augment_id))
             if state is None:
                 row = without_counter(augment_id)
-                if row['status'] == 'metadata-unavailable':
+                if row["status"] == "metadata-unavailable":
                     incomplete = True
                 augments.append(row)
                 continue
-            metrics = []
-            for counter in state['metadata']['counters']:
-                observed = state['values'].get(counter['index'])
-                metrics.append({'label': counter['label'], 'value': observed[0] if observed else None,
-                                'unit': counter['unit'], 'scope': counter['scope'], 'kind': counter['kind'],
-                                'lastObservedAt': observed[1] if observed else None, 'variableIndex': counter['index'],
-                                'decimals': counter.get('decimals')})
-            available = sum(metric['value'] is not None for metric in metrics)
-            status = 'available' if available == len(metrics) else 'partial' if available else 'unavailable'
-            row = {'augmentId': augment_id, 'status': status, 'metrics': metrics}
-            if status != 'available':
+            candidates_by_metric = {}
+            for binding_hash, binding in state["bindings"].items():
+                counter_indices = {counter["index"] for counter in binding["counters"]}
+                observed_instances = [
+                    instance
+                    for instance in binding["instances"]
+                    if counter_indices.intersection(instance["values"])
+                ]
+                instance = max(
+                    observed_instances,
+                    key=lambda candidate: max(
+                        (observed[1], observed[2])
+                        for index, observed in candidate["values"].items()
+                        if index in counter_indices
+                    ),
+                    default=None,
+                )
+                historical = instance is not None and (
+                    instance["ended"] or instance is not binding["instances"][-1]
+                )
+                if instance is not None:
+                    observed_indices = sorted(counter_indices.intersection(instance["values"]))
+                    binding_coverage.append(
+                        {
+                            "participantId": participant,
+                            "augmentId": augment_id,
+                            "spellHash": binding_hash,
+                            "observedIndices": observed_indices,
+                            "lastObservedAt": max(
+                                instance["values"][index][1] for index in observed_indices
+                            ),
+                        }
+                    )
+                for counter in binding["counters"]:
+                    observed = instance["values"].get(counter["index"]) if instance else None
+                    metric = {
+                        "label": counter["label"],
+                        "value": observed[0] if observed else None,
+                        "unit": counter["unit"],
+                        "scope": counter["scope"],
+                        "kind": counter["kind"],
+                        "lastObservedAt": observed[1] if observed else None,
+                        "variableIndex": counter["index"],
+                        "sourceSpellHash": binding_hash,
+                        "_observationOrder": observed[2] if observed else -1,
+                        "decimals": counter.get("decimals"),
+                        "observationScope": "previous-instance"
+                        if historical
+                        else "current-instance",
+                    }
+                    key = (metric["label"], metric["unit"], metric["kind"], metric["scope"])
+                    prior = candidates_by_metric.get(key)
+                    metric_order = (
+                        metric["lastObservedAt"] if metric["lastObservedAt"] is not None else -1,
+                        metric["_observationOrder"],
+                    )
+                    prior_order = (
+                        prior["lastObservedAt"]
+                        if prior and prior["lastObservedAt"] is not None
+                        else -1,
+                        prior["_observationOrder"] if prior else -1,
+                    )
+                    if prior is None or metric_order > prior_order:
+                        candidates_by_metric[key] = metric
+            metrics = list(candidates_by_metric.values())
+            for metric in metrics:
+                metric.pop("_observationOrder")
+            available = sum(metric["value"] is not None for metric in metrics)
+            status = (
+                "available"
+                if available == len(metrics)
+                else "partial"
+                if available
+                else "unavailable"
+            )
+            row = {"augmentId": augment_id, "status": status, "metrics": metrics}
+            if status != "available":
                 incomplete = True
-                row['reason'] = 'No recorded value in the verified augment buff lifetime'
+                row["reason"] = "No recorded value in the verified augment buff lifetime"
             augments.append(row)
-        result['players'].append({'participantId': participant, 'augments': augments})
-    result['status'] = 'partial' if incomplete else 'available'
-    result['provenance'].update({'reader': 'native-generated-631-817-838', 'packetCounts': counts,
-                                 'binding': 'selected-root-spell-hash+entity+buff-slot+lifetime',
-                                 'values': 'recorded-tooltip-variables', 'finalTotalsAssumed': False})
+        result["players"].append({"participantId": participant, "augments": augments})
+    result["status"] = "partial" if incomplete else "available"
+    result["provenance"].update(
+        {
+            "reader": "native-generated-631-817-838",
+            "packetCounts": counts,
+            "binding": "selected-verified-spell-hash+entity+buff-slot+lifetime",
+            "observationPolicy": "last observed coherent instance; later empty instances retain historical readings",
+            "bindingCoverage": binding_coverage,
+            "values": "recorded-tooltip-variables",
+            "finalTotalsAssumed": False,
+        }
+    )
     return result

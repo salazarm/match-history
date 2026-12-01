@@ -1,21 +1,50 @@
-'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
 function prepareRuntime(resources, userData) {
-  const source = path.join(resources, 'backend');
-  const root = path.join(userData, 'library');
-  const manifest = fs.readFileSync(path.join(source, 'runtime-manifest.json'), 'utf8');
-  const marker = path.join(root, '.runtime-manifest.json');
-  fs.mkdirSync(root, {recursive: true});
-  if (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') !== manifest) {
-    fs.cpSync(source, root, {recursive: true});
+  const source = path.join(resources, "backend");
+  const root = path.join(userData, "library");
+  const manifest = fs.readFileSync(path.join(source, "runtime-manifest.json"), "utf8");
+  const marker = path.join(root, ".runtime-manifest.json");
+  fs.mkdirSync(root, { recursive: true });
+  if (!fs.existsSync(marker) || fs.readFileSync(marker, "utf8") !== manifest) {
+    const next = JSON.parse(manifest);
+    if (next.schema !== "rift-runtime/v1" || !next.files || typeof next.files !== "object")
+      throw new Error("Invalid bundled runtime manifest");
+    let previous = null;
+    if (fs.existsSync(marker)) {
+      try {
+        previous = JSON.parse(fs.readFileSync(marker, "utf8"));
+      } catch {
+        /* Older invalid markers cannot authorize cleanup. */
+      }
+    }
+    fs.cpSync(source, root, { recursive: true });
+    const personal = new Set(["cache", "matches", "replays", "state", "logs"]);
+    for (const name of Object.keys(previous?.files ?? {})) {
+      if (Object.hasOwn(next.files, name)) continue;
+      const relative = path.relative(root, path.resolve(root, name));
+      if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+      if (relative.split(path.sep).some((part) => personal.has(part))) continue;
+      const target = path.join(root, relative);
+      if (fs.existsSync(target) && fs.statSync(target).isFile()) fs.rmSync(target);
+    }
     fs.writeFileSync(marker, manifest);
   }
-  fs.mkdirSync(path.join(root, 'cache', 'matches'), {recursive: true});
-  fs.mkdirSync(path.join(root, 'matches'), {recursive: true});
-  fs.mkdirSync(path.join(root, 'state'), {recursive: true});
-  const index = path.join(root, 'cache', 'index.json');
-  if (!fs.existsSync(index)) fs.writeFileSync(index, JSON.stringify({schema: 'league-history/v1', updatedAt: new Date().toISOString(), matches: [], errorCount: 0}));
+  fs.mkdirSync(path.join(root, "cache", "matches"), { recursive: true });
+  fs.mkdirSync(path.join(root, "matches"), { recursive: true });
+  fs.mkdirSync(path.join(root, "state"), { recursive: true });
+  const index = path.join(root, "cache", "index.json");
+  if (!fs.existsSync(index))
+    fs.writeFileSync(
+      index,
+      JSON.stringify({
+        schema: "league-history/v1",
+        updatedAt: new Date().toISOString(),
+        matches: [],
+        errorCount: 0,
+      }),
+    );
   return root;
 }
-module.exports = {prepareRuntime};
+module.exports = { prepareRuntime };

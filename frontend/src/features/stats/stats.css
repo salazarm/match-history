@@ -1,0 +1,321 @@
+.as-title {
+  font:
+    700 22px "Beaufort for LOL",
+    Georgia,
+    serif;
+  color: #f0e6d2;
+  margin: 0;
+}
+.as-help {
+  font-size: 12px;
+  color: #a09b8c;
+  line-height: 1.5;
+  margin: 5px 0 10px;
+}
+.as-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #c8aa6e;
+  font-size: 12px;
+}
+.as-controls input[type="range"] {
+  flex: 1;
+  min-width: 200px;
+  accent-color: #c8aa6e;
+}
+.as-controls select,
+.as-controls input[type="search"],
+.as-controls button {
+  background: #06151e;
+  color: #f0e6d2;
+  border: 1px solid #785a28;
+  padding: 6px;
+}
+.as-controls time {
+  min-width: 60px;
+  font-variant-numeric: tabular-nums;
+  color: #f0e6d2;
+}
+.as-rail-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c8aa6e;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.as-timeline {
+  flex: 1;
+  height: 34px;
+  position: relative;
+  margin: 8px 12px 4px;
+  border-bottom: 1px solid #785a28;
+}
+.as-timeline button {
+  position: absolute;
+  bottom: 0;
+  width: 24px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  transform: translateX(-50%);
+  padding: 0;
+  cursor: pointer;
+}
+.as-timeline button::before {
+  content: "";
+  position: absolute;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: #c8aa6e;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.as-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #f0e6d2;
+  pointer-events: none;
+}
+.as-table-scroll {
+  min-height: 230px;
+  border: 1px solid #263b43;
+  margin-top: 8px;
+}
+.as-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1080px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.as-table th,
+.as-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #142732;
+  text-align: right;
+  vertical-align: middle;
+}
+.as-table th[scope="row"],
+.as-table th[rowspan] {
+  width: 215px;
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #05131d;
+}
+.as-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #071923;
+  text-align: center;
+}
+.as-table .as-group th {
+  background: #0c202b;
+  color: #c8aa6e;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-align: left;
+  font-size: 11px;
+  padding-top: 12px;
+}
+.as-table thead tr:nth-child(2) th {
+  top: 29px;
+}
+.as-table thead th[rowspan] {
+  z-index: 5;
+}
+.as-player img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+}
+.as-player span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-player small {
+  display: block;
+  font-weight: 400;
+  font-size: 10px;
+  color: #a09b8c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-self {
+  background: #0d1419;
+  box-shadow:
+    inset 1px 0 #c8aa6e44,
+    inset -1px 0 #c8aa6e44;
+}
+.as-table thead .as-self {
+  background: #14242a;
+}
+.as-table td {
+  color: #d3cbb9;
+}
+.as-table td.as-best {
+  color: #f0e6d2;
+  font-weight: 700;
+}
+.as-table td.as-missing {
+  color: #596c75;
+}
+.as-table tbody tr:hover td,
+.as-table tbody tr:hover th {
+  background: #102630;
+}
+.as-foot {
+  font-size: 11px;
+  color: #8c9898;
+  margin-top: 6px;
+}
+.as-controls .as-search {
+  width: 155px;
+}
+.as-team-blue {
+  color: #0ac8b9;
+}
+.as-team-red {
+  color: #f05a78;
+}
+.as-load {
+  color: #a09b8c;
+  font-size: 11px;
+}
+@media (max-width: 1200px) {
+  .as-table-scroll {
+    overflow-x: auto;
+  }
+}
+.as-compare {
+  min-height: 230px;
+  border: 1px solid #263b43;
+  margin-top: 8px;
+  padding: 10px 14px;
+}
+.as-compare[hidden],
+.as-table-scroll[hidden],
+.as-controls [hidden] {
+  display: none;
+}
+.as-compare-team {
+  margin: 8px 0 14px;
+}
+.as-compare-team h3 {
+  font-size: 12px;
+  margin: 0 0 8px;
+  color: #0ac8b9;
+}
+.as-compare-team.as-red h3 {
+  color: #f05a78;
+}
+.as-compare-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(100px, 1fr) minmax(60px, 100px);
+  align-items: center;
+  gap: 10px;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.as-compare-row.as-self {
+  box-shadow: inset 2px 0 #c8aa6e;
+  background: #c8aa6e12;
+}
+.as-compare-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-compare-track {
+  height: 13px;
+  background: #172c35;
+}
+.as-compare-bar {
+  height: 100%;
+  background: #0a9991;
+
+  display: block;
+}
+.as-red .as-compare-bar {
+  background: #d2667b;
+}
+.as-compare-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.as-compare-missing {
+  color: #89999b;
+}
+.as-controls select:focus-visible,
+.as-controls input:focus-visible,
+.as-controls button:focus-visible {
+  outline: 2px solid #c8aa6e;
+  outline-offset: 1px;
+}
+
+.as-source {
+  padding: 8px 10px;
+  margin-top: 8px;
+  background: #071923;
+  border-left: 2px solid #c8aa6e;
+  color: #d3cbb9;
+  font-size: 12px;
+  min-height: 32px;
+}
+.as-stat-value {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  padding: 0;
+  cursor: pointer;
+  width: 100%;
+  text-align: right;
+}
+.as-stat-value:focus-visible {
+  outline: 1px solid #c8aa6e;
+  outline-offset: 3px;
+}
+.as-compare-row {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.as-table-scroll {
+  overflow: visible;
+}
+.as-title {
+  font-family: "Beaufort for LOL", Georgia, serif;
+}
+.as table thead .as-self {
+  background: #14242a;
+}
+.as-table td.as-self {
+  background: #0d1419;
+}
+@media (max-width: 1200px) {
+  .as-table-scroll {
+    overflow-x: auto;
+  }
+}

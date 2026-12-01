@@ -1,0 +1,48 @@
+.spike-card {
+  padding: 18px;
+  border: 1px solid #253a43;
+  background: #06151e;
+  margin: 16px 0;
+}
+.spike-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.spike-card h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.spike-card h3 small {
+  font-size: 13px;
+  font-weight: 400;
+  color: #a09b8c;
+}
+.spike-card > :where(header) > strong {
+  margin-left: auto;
+  color: #f0e6d2;
+}
+.spike-card > header span {
+  font-size: 12px;
+  color: #c8aa6e;
+}
+.spike-context {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  font-size: 13px;
+  color: #a09b8c;
+}
+.spike-context strong {
+  color: #c8aa6e;
+}
+.spike-outcomes {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid #253a43;
+  padding-top: 12px;
+  color: #c8aa6e;
+  font-size: 12px;
+}

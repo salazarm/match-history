@@ -17,9 +17,7 @@
     {
       "from": "build/backend",
       "to": "backend",
-      "filter": [
-        "**/*"
-      ]
+      "filter": ["**/*"]
     }
   ],
   "win": {
@@ -27,9 +25,7 @@
     "target": [
       {
         "target": "portable",
-        "arch": [
-          "x64"
-        ]
+        "arch": ["x64"]
       }
     ],
     "signAndEditExecutable": true,

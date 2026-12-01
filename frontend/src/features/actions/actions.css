@@ -1,0 +1,75 @@
+.actions-legend {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.actions-legend > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+}
+.actions-legend label,
+.actions-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.actions-filters {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.actions-filters > span {
+  margin-left: auto;
+  color: #a09b8c;
+  font-size: 12px;
+}
+.actions-grid {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+}
+.actions-labels > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.actions-labels small {
+  display: block;
+  color: #a09b8c;
+  font-size: 11px;
+}
+.actions-canvas {
+  position: relative;
+  min-width: 0;
+}
+.actions-canvas canvas {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.actions-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 90;
+  width: 280px;
+  background: #010d16;
+  border: 1px solid #c8aa6e;
+  padding: 10px;
+  color: #f0e6d2;
+  font-size: 12px;
+  box-shadow: 0 8px 25px #0009;
+}
+.actions-tooltip > div {
+  border-top: 1px solid #253a43;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.actions-compact .actions-grid {
+  grid-template-columns: 110px minmax(0, 1fr);
+}

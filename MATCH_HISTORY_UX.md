@@ -12,28 +12,28 @@ Two candidates were compared: Overview plus nested Analysis, and flat task navig
 
 ## Coverage
 
-| League review feature | Rift Review behavior | Limits |
-| --- | --- | --- |
-| Results, dates, duration, patch and mode | Compact history rows, perspective-based outcome, search, pagination and optional outcome/mode filters | Unknown modes retain queue ID; self identity must be known for perspective |
-| Recent-history refresh | Incremental client sync, visible checked/added/refreshed/pending feedback | First launch establishes baseline; no automatic historical backfill |
-| Ten-player scoreboard | Overview grouped by team, champion/name, KDA, KS and common-scale metric bars | Summaries open even without analysis |
-| Damage/taken/healing/shielding/CC | Overview comparison selector; detailed Stats table and player bars | Missing observations show a dash; taken is total damage taken, labeled accordingly |
-| Gold and CS | Overview selector, Stats totals/rates, recorded snapshot timelines in Graphs | CS requires both lane and neutral counts; snapshots are not interpolated |
-| Final items and summoner spells | Bundled icons/names and hover descriptions; player inventory preserves seven slots | Empty and unknown slots differ; pinned catalog is labeled, not presented as historical item balance |
-| Runes and stat shards | Contextual player details show recorded selections, shards and raw effect counters | Counter meanings vary per rune; unverified variables are not renamed as damage/healing; some modes provide no selections |
-| Roles | Shown when meaningful recorded position exists | No inferred role for ARAM or unknown positions |
-| Team objectives | Reported kills, turrets, inhibitors and map-relevant neutral objectives | No zero-filled missing categories; no guessed historical objective times |
-| Bans | Normalized and retained for future presentation | Not yet shown in the UI |
-| Advanced statistics | 95 metric definitions in grouped matrix and bar comparison; time slider and elimination rail | Final-only counters stay unavailable before Final; absent evidence remains unknown |
-| League-style final graphs | Stats → Compare players uses the same metric registry as the matrix | Available metrics depend on evidence; no duplicate calculations |
-| Damage, gold and CS over time | Graphs with distinct participant colors, team toggles, zoom and hover | Gold/CS require recorded observations for every displayed participant |
-| Kill locations | Existing Howling Abyss Kill Map with live scrub | Summoner's Rift calibration/asset and other maps remain unsupported |
-| Purchase/skill order | Player details list recorded purchase, sell, destroy, undo and skill-level events | A source event stream is not an inferred historical inventory |
-| Replay download | Explicit per-game Download & analyze, existing quota/backoff | Import readiness and playback readiness are different |
-| Watch replay / highlights | Use League's replay viewer | No verified launch integration in this release; no highlight manager |
-| Honor, mastery, LP and challenges | Account progression remains in League | No authoritative archived progression source integrated |
-| Profile, social and report actions | Remain in League | No messages, moderation reports or account changes are sent |
-| Mode-specific augments / Arena subteams | Not complete | The two-team presentation is not full Arena parity |
+| League review feature                    | Rift Review behavior                                                                                  | Limits                                                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Results, dates, duration, patch and mode | Compact history rows, perspective-based outcome, search, pagination and optional outcome/mode filters | Unknown modes retain queue ID; self identity must be known for perspective                                               |
+| Recent-history refresh                   | Incremental client sync, visible checked/added/refreshed/pending feedback                             | First launch establishes baseline; no automatic historical backfill                                                      |
+| Ten-player scoreboard                    | Overview grouped by team, champion/name, KDA, KS and common-scale metric bars                         | Summaries open even without analysis                                                                                     |
+| Damage/taken/healing/shielding/CC        | Overview comparison selector; detailed Stats table and player bars                                    | Missing observations show a dash; taken is total damage taken, labeled accordingly                                       |
+| Gold and CS                              | Overview selector, Stats totals/rates, recorded snapshot timelines in Graphs                          | CS requires both lane and neutral counts; snapshots are not interpolated                                                 |
+| Final items and summoner spells          | Bundled icons/names and hover descriptions; player inventory preserves seven slots                    | Empty and unknown slots differ; pinned catalog is labeled, not presented as historical item balance                      |
+| Runes and stat shards                    | Contextual player details show recorded selections, shards and raw effect counters                    | Counter meanings vary per rune; unverified variables are not renamed as damage/healing; some modes provide no selections |
+| Roles                                    | Shown when meaningful recorded position exists                                                        | No inferred role for ARAM or unknown positions                                                                           |
+| Team objectives                          | Reported kills, turrets, inhibitors and map-relevant neutral objectives                               | No zero-filled missing categories; no guessed historical objective times                                                 |
+| Bans                                     | Normalized and retained for future presentation                                                       | Not yet shown in the UI                                                                                                  |
+| Advanced statistics                      | 95 metric definitions in grouped matrix and bar comparison; time slider and elimination rail          | Final-only counters stay unavailable before Final; absent evidence remains unknown                                       |
+| League-style final graphs                | Stats → Compare players uses the same metric registry as the matrix                                   | Available metrics depend on evidence; no duplicate calculations                                                          |
+| Damage, gold and CS over time            | Graphs with distinct participant colors, team toggles, zoom and hover                                 | Gold/CS require recorded observations for every displayed participant                                                    |
+| Kill locations                           | Existing Howling Abyss Kill Map with live scrub                                                       | Summoner's Rift calibration/asset and other maps remain unsupported                                                      |
+| Purchase/skill order                     | Player details list recorded purchase, sell, destroy, undo and skill-level events                     | A source event stream is not an inferred historical inventory                                                            |
+| Replay download                          | Explicit per-game Download & analyze, existing quota/backoff                                          | Import readiness and playback readiness are different                                                                    |
+| Watch replay / highlights                | Use League's replay viewer                                                                            | No verified launch integration in this release; no highlight manager                                                     |
+| Honor, mastery, LP and challenges        | Account progression remains in League                                                                 | No authoritative archived progression source integrated                                                                  |
+| Profile, social and report actions       | Remain in League                                                                                      | No messages, moderation reports or account changes are sent                                                              |
+| Mode-specific augments / Arena subteams  | Not complete                                                                                          | The two-team presentation is not full Arena parity                                                                       |
 
 Riot's [replay FAQ](https://support.riotgames.com/en-us/league-of-legends/gameplay/replays-faq-pro-tips) documents the last-20-game replay access, hourly acquisition limit and patch-cycle playback expiration. Acquisition retains existing quota handling. Live read-only LCU inspection confirmed a watch endpoint and metadata state, but launch-context semantics were not established, so this release does not expose an untested Watch button.
 

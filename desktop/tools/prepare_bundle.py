@@ -1,93 +1,210 @@
 """Build the distributable payload from an explicit public-file allowlist."""
-import hashlib,json,pathlib,shutil,urllib.request,zipfile
-ROOT=pathlib.Path(__file__).resolve().parents[2]
-DEST=ROOT/'desktop/build/backend'
-PYTHON_VERSION='3.14.10'
-PYTHON_SHA256='90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159'
-MODULES='match_updates advanced_stats adapters augment_damage augment_trackers backfill_augment_trackers replay_augment_trackers backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture render replay_appearance replay_acquisition runtime_paths server skin_art spikes ui_context'.split()
+
+import hashlib
+import json
+import pathlib
+import shutil
+import urllib.request
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DEST = ROOT / "desktop/build/backend"
+PYTHON_VERSION = "3.14.10"
+PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+MODULES = "match_updates advanced_stats adapters augment_damage augment_trackers backfill_augment_trackers replay_augment_trackers backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition runtime_paths server skin_art spikes".split()
+
 
 def prepare_portraits():
     """Require the full pinned roster, rather than only locally played champions."""
     from concurrent.futures import ThreadPoolExecutor
-    roster=json.loads((ROOT/'assets/champions.json').read_text(encoding='utf8'))
-    folder=ROOT/'assets/champions';folder.mkdir(parents=True,exist_ok=True)
+
+    roster = json.loads((ROOT / "assets/champions.json").read_text(encoding="utf8"))
+    folder = ROOT / "assets/champions"
+    folder.mkdir(parents=True, exist_ok=True)
+
     def fetch(champion):
-        path=folder/(champion+'.png')
+        path = folder / (champion + ".png")
         if not path.exists():
-            url=f"https://ddragon.leagueoflegends.com/cdn/{roster['version']}/img/champion/{champion}.png"
-            with urllib.request.urlopen(url,timeout=30)as response:image=response.read()
-            if not image.startswith(b'\x89PNG\r\n\x1a\n'):raise ValueError('Invalid portrait: '+champion)
+            url = f"https://ddragon.leagueoflegends.com/cdn/{roster['version']}/img/champion/{champion}.png"
+            with urllib.request.urlopen(url, timeout=30) as response:
+                image = response.read()
+            if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Invalid portrait: " + champion)
             path.write_bytes(image)
-        if not path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):raise ValueError('Invalid portrait: '+champion)
-    with ThreadPoolExecutor(max_workers=6)as pool:list(pool.map(fetch,roster['data']))
+        if not path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Invalid portrait: " + champion)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(fetch, roster["data"]))
     print(f"Bundling all {len(roster['data'])} champion portraits ({roster['version']}).")
+
+
 def public_files():
-    files=[ROOT/(name+'.py')for name in MODULES]+list(ROOT.glob('packet*.py'))
-    files += [ROOT/name for name in ['THIRD_PARTY_NOTICES.md','history.html','graph-template.html','app_diagnostics.js','match_controller.js','match_overview.js','shared_dom.js','time_window.js','killmap.js','damage_timeline.js','stats_explorer.js','decode_legacy.cjs','decode_16_16.cjs','decode_tagged_damage.cjs']]
-    files += [ROOT/'ui/generated/web_ui.js',ROOT/'ui/shared-ui.json']
-    assets=ROOT/'assets'
+    files = [ROOT / (name + ".py") for name in MODULES] + list(ROOT.glob("packet*.py"))
+    files += [
+        ROOT / name
+        for name in [
+            "THIRD_PARTY_NOTICES.md",
+            "decode_legacy.cjs",
+            "decode_16_16.cjs",
+            "decode_tagged_damage.cjs",
+        ]
+    ]
+    renderer = ROOT / "renderer"
+    if not (renderer / "index.html").is_file():
+        raise ValueError("Run pnpm build before preparing the desktop bundle")
+    files += [p for p in renderer.rglob("*") if p.is_file()]
+    assets = ROOT / "assets"
     import re
-    files += [p for p in assets.glob('packet*.json')if re.fullmatch(r'packet\d+-\d+\.\d+\.json',p.name)]
-    files += [assets/name for name in ['champions.json','items-16.15.json','buy-item-table-16.15.json','decoders-16.15.cjs','decoders-16.16.cjs','damage-origin-16.23.json','augment-damage-effects-16.23.json','augment-tracker-metadata-16.23.json','replay-augment-trackers-16.23.json','replay-appearance-16.23.json','BeaufortforLOL-Bold.woff','Spiegel-Regular.woff','back-arrow.svg','history-emblem.svg','portrait-placeholder.svg','howling-abyss.png']]
-    files += list((assets/'champions').glob('*.png'))
-    files += list((assets/'metrics').glob('*.svg'))
-    files += [assets/'match-catalog.json',assets/'augments.json',assets/'augment-descriptions.json']+list((assets/'loadouts').glob('*.png'))
-    files += [assets/name for name in ['app-icon.svg','app-icon.ico','app-icon-32.png','app-icon-256.png','app-icon-1024.png']]
+
+    files += [
+        p for p in assets.glob("packet*.json") if re.fullmatch(r"packet\d+-\d+\.\d+\.json", p.name)
+    ]
+    files += [
+        assets / name
+        for name in [
+            "champions.json",
+            "items-16.15.json",
+            "buy-item-table-16.15.json",
+            "decoders-16.15.cjs",
+            "decoders-16.16.cjs",
+            "damage-origin-16.23.json",
+            "augment-damage-effects-16.23.json",
+            "augment-tracker-metadata-16.23.json",
+            "replay-augment-trackers-16.23.json",
+            "replay-appearance-16.23.json",
+            "BeaufortforLOL-Bold.woff",
+            "Spiegel-Regular.woff",
+            "back-arrow.svg",
+            "history-emblem.svg",
+            "portrait-placeholder.svg",
+            "howling-abyss.png",
+        ]
+    ]
+    files += list((assets / "champions").glob("*.png"))
+    files += list((assets / "metrics").glob("*.svg"))
+    files += [
+        assets / "match-catalog.json",
+        assets / "augments.json",
+        assets / "augment-descriptions.json",
+    ] + list((assets / "loadouts").glob("*.png"))
+    files += [
+        assets / name
+        for name in [
+            "app-icon.svg",
+            "app-icon.ico",
+            "app-icon-32.png",
+            "app-icon-256.png",
+            "app-icon-1024.png",
+        ]
+    ]
     return files
+
 
 def verify_static_assets(files):
     """Fail a release if UI resource references would require an unbundled file."""
-    import re,posixpath
-    included={p.relative_to(ROOT).as_posix()for p in files}
-    import struct,zlib
+    import posixpath
+    import re
+
+    included = {p.relative_to(ROOT).as_posix() for p in files}
+    import struct
+    import zlib
+
     for path in files:
-        if path.suffix!='.png':continue
-        raw=path.read_bytes();offset=8;packed=[];ended=False
-        if raw[:8]!=b'\x89PNG\r\n\x1a\n':raise ValueError('Invalid PNG: '+str(path))
-        while offset<len(raw):
-            length=struct.unpack_from('>I',raw,offset)[0];kind=raw[offset+4:offset+8];body=raw[offset+8:offset+8+length]
-            crc=struct.unpack_from('>I',raw,offset+8+length)[0]
-            if zlib.crc32(kind+body)!=crc:raise ValueError('Corrupt PNG: '+str(path))
-            if kind==b'IDAT':packed.append(body)
-            offset+=12+length
-            if kind==b'IEND':ended=True;break
-        if not ended or not packed or not zlib.decompress(b''.join(packed)):raise ValueError('Incomplete PNG: '+str(path))
-    for name,base in [('history.html',''),('graph-template.html','matches')]:
-        content=(ROOT/name).read_text(encoding='utf8')
-        references=re.findall(r'(?:src=["\']([^"\']+)|url\(["\']?([^\s\)"\']+))',content)
-        for pair in references:
-            reference=next(value for value in pair if value)
-            if reference.startswith('data:'):continue
-            if '://'in reference:raise ValueError('Remote UI asset: '+reference)
-            target=posixpath.normpath(posixpath.join(base,reference))
-            if target not in included:raise ValueError('Unbundled UI asset: '+target)
-    for script_name in ('shared_dom.js','time_window.js','killmap.js','damage_timeline.js','stats_explorer.js','match_overview.js'):
-        script=(ROOT/script_name).read_text(encoding='utf8')
-        for reference in re.findall(r'["\'](/assets/[^"\'`]+)["\']',script):
-            if reference.endswith('/'):continue
-            if reference.lstrip('/')not in included:raise ValueError('Unbundled UI asset: '+reference)
-    print('Verified local fonts, scripts, icons, portraits, and decoder data.')
-    catalog=json.loads((ROOT/'assets/match-catalog.json').read_text(encoding='utf8'))
-    for kind in ('items','spells','runes','augments'):
+        if path.suffix != ".png":
+            continue
+        raw = path.read_bytes()
+        offset = 8
+        packed = []
+        ended = False
+        if raw[:8] != b"\x89PNG\r\n\x1a\n":
+            raise ValueError("Invalid PNG: " + str(path))
+        while offset < len(raw):
+            length = struct.unpack_from(">I", raw, offset)[0]
+            kind = raw[offset + 4 : offset + 8]
+            body = raw[offset + 8 : offset + 8 + length]
+            crc = struct.unpack_from(">I", raw, offset + 8 + length)[0]
+            if zlib.crc32(kind + body) != crc:
+                raise ValueError("Corrupt PNG: " + str(path))
+            if kind == b"IDAT":
+                packed.append(body)
+            offset += 12 + length
+            if kind == b"IEND":
+                ended = True
+                break
+        if not ended or not packed or not zlib.decompress(b"".join(packed)):
+            raise ValueError("Incomplete PNG: " + str(path))
+    for path in [
+        p for p in files if p.suffix in (".html", ".css") and p.is_relative_to(ROOT / "renderer")
+    ]:
+        content = path.read_text(encoding="utf8")
+        for reference in re.findall(
+            r'(?:src=["\']([^"\']+)|href=["\']([^"\']+)|url\(["\']?([^\s\)"\']+))', content
+        ):
+            value = next(v for v in reference if v)
+            if value.startswith("data:") or value.startswith("#"):
+                continue
+            if "://" in value:
+                raise ValueError("Remote renderer asset: " + value)
+            target = (
+                value.lstrip("/")
+                if value.startswith("/")
+                else posixpath.normpath(
+                    posixpath.join(path.parent.relative_to(ROOT).as_posix(), value)
+                )
+            )
+            if target not in included:
+                raise ValueError("Unbundled renderer asset: " + target)
+    print("Verified local fonts, scripts, icons, portraits, and decoder data.")
+    catalog = json.loads((ROOT / "assets/match-catalog.json").read_text(encoding="utf8"))
+    for kind in ("items", "spells", "runes", "augments"):
         for entry in catalog[kind].values():
-            if entry['icon'].lstrip('/')not in included:raise ValueError('Unbundled loadout icon: '+entry['icon'])
+            if entry["icon"].lstrip("/") not in included:
+                raise ValueError("Unbundled loadout icon: " + entry["icon"])
+
 
 def prepare():
     prepare_portraits()
     verify_static_assets(public_files())
-    DEST.mkdir(parents=True,exist_ok=True)
+    if DEST.resolve().parent != (ROOT / "desktop/build").resolve() or DEST.name != "backend":
+        raise ValueError("Unexpected bundle target")
+    if DEST.exists():
+        shutil.rmtree(DEST)
+    DEST.mkdir(parents=True, exist_ok=True)
     for source in public_files():
-        target=DEST/source.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
-    archive=ROOT/'desktop/build'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
+        target = DEST / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    archive = ROOT / "desktop/build" / f"python-{PYTHON_VERSION}-embed-amd64.zip"
     if not archive.exists():
-        with urllib.request.urlopen(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',timeout=90)as response:archive.write_bytes(response.read())
-    if hashlib.sha256(archive.read_bytes()).hexdigest()!=PYTHON_SHA256:raise ValueError('Python archive checksum mismatch')
-    with zipfile.ZipFile(archive)as zipped:zipped.extractall(DEST/'python')
-    (DEST/'python/python314._pth').write_text('python314.zip\n.\n..\n',encoding='ascii')
-    files={p.relative_to(DEST).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(DEST.rglob('*'))if p.is_file()and p.name!='runtime-manifest.json'}
+        with urllib.request.urlopen(
+            f"https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}", timeout=90
+        ) as response:
+            archive.write_bytes(response.read())
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != PYTHON_SHA256:
+        raise ValueError("Python archive checksum mismatch")
+    with zipfile.ZipFile(archive) as zipped:
+        zipped.extractall(DEST / "python")
+    (DEST / "python/python314._pth").write_text("python314.zip\n.\n..\n", encoding="ascii")
+    files = {
+        p.relative_to(DEST).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(DEST.rglob("*"))
+        if p.is_file() and p.name != "runtime-manifest.json"
+    }
     for name in files:
-        if any(part in ('cache','matches','replays','state','logs','__pycache__')for part in pathlib.PurePosixPath(name).parts)or name.endswith('.rofl'):raise ValueError('Private/runtime data in release: '+name)
-    manifest={'schema':'rift-runtime/v1','python':PYTHON_VERSION,'files':files}
-    (DEST/'runtime-manifest.json').write_text(json.dumps(manifest,sort_keys=True),encoding='utf8')
-    print(f'Prepared clean payload: {len(files)} files; no histories, replay files, logs, or credentials.')
-if __name__=='__main__':prepare()
+        if any(
+            part in ("cache", "matches", "replays", "state", "logs", "__pycache__")
+            for part in pathlib.PurePosixPath(name).parts
+        ) or name.endswith(".rofl"):
+            raise ValueError("Private/runtime data in release: " + name)
+    manifest = {"schema": "rift-runtime/v1", "python": PYTHON_VERSION, "files": files}
+    (DEST / "runtime-manifest.json").write_text(
+        json.dumps(manifest, sort_keys=True), encoding="utf8"
+    )
+    print(
+        f"Prepared clean payload: {len(files)} files; no histories, replay files, logs, or credentials."
+    )
+
+
+if __name__ == "__main__":
+    prepare()
