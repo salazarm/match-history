@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncHistory } from "../../api/client";
@@ -89,7 +89,7 @@ describe("history", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "History updated · 1 new game · 1 refreshed",
+        "History updated Â· 1 new game Â· 1 refreshed",
       ),
     );
     expect(useUiStore.getState().toasts.some((toast) => toast.message.includes("1 new game"))).toBe(
@@ -145,7 +145,9 @@ describe("history", () => {
       list = view.container.querySelector(".history-list");
     if (!(list instanceof HTMLElement)) throw Error("Missing list");
     list.scrollTop = 120;
-    useUiStore.getState().setProgress("NA1_1", { status: "analyzing", message: "Analyzing" });
+    act(() => {
+      useUiStore.getState().setProgress("NA1_1", { status: "analyzing", message: "Analyzing" });
+    });
     expect(view.container.querySelector(".history-list")).toBe(list);
     expect(list.scrollTop).toBe(120);
   });

@@ -16,6 +16,10 @@ from test_library import write_replay
 
 
 class IncrementalImportTests(unittest.TestCase):
+    def setUp(self):
+        state = Path(self.enterContext(tempfile.TemporaryDirectory())) / "state"
+        self.enterContext(patch("library.state_directory", return_value=state))
+
     def test_local_old_files_are_not_imported_and_cached_history_is_retained(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
