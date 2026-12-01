@@ -89,7 +89,7 @@ describe("history", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "History updated Â· 1 new game Â· 1 refreshed",
+        "History updated · 1 new game · 1 refreshed",
       ),
     );
     expect(useUiStore.getState().toasts.some((toast) => toast.message.includes("1 new game"))).toBe(
