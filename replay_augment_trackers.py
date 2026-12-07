@@ -4,9 +4,12 @@ import hashlib
 import json
 import math
 import struct
+from collections import defaultdict
+from itertools import groupby
 from pathlib import Path
 
 from replay_attributes import REVISION as ATTRIBUTE_REVISION
+from replay_attributes import P as ATTRIBUTE_PROFILE
 from replay_attributes import analyze_attributes
 from replay_quests import REVISION as QUEST_REVISION
 from replay_quests import observe_quests
@@ -17,13 +20,260 @@ PROFILE = json.loads(ASSET.read_text())["tooltip"]
 PROTOCOL = json.loads(ASSET.read_text())
 METADATA_PATH = HERE / "assets/augment-tracker-metadata-16.23.json"
 METADATA = json.loads(METADATA_PATH.read_text())
+CATALOG_PATH = HERE / "assets/match-catalog.json"
+AUGMENT_CATALOG = json.loads(CATALOG_PATH.read_bytes())["augments"]
+PANDORA_IDS = {317, 12317}
+TRANSMUTE_RULES = {1237: ("gold", 1), 1238: ("prismatic", 1), 1243: (None, 2)}
+OMNI_SOUL = 1062
+OMNI_SOUL_ROOT = 118279804
+CLOUD_SOUL = 257909508
+OCEAN_SOUL = 1060
+SOUL_CHILDREN = {
+    60260844: 1046,  # Infernal Soul
+    33444270: 1057,  # Mountain Soul
+    258141902: OCEAN_SOUL,
+    163189960: 1416,  # Hextech Soul
+    # These two souls have no standalone Mayhem augment ID.
+    CLOUD_SOUL: CLOUD_SOUL,
+    167730808: 167730808,  # Chemtech Soul
+}
+# The installed definition spells the root DoubelCast. The replay also records
+# the corrected DoubleCast spelling, including the buff Pandora replaces.
+ECHO_CAST_REPLAY_HASH = 0x01A42414
 REVISION = hashlib.sha256(
     Path(__file__).read_bytes()
     + ASSET.read_bytes()
     + METADATA_PATH.read_bytes()
+    + CATALOG_PATH.read_bytes()
     + QUEST_REVISION.encode()
     + ATTRIBUTE_REVISION.encode()
+    + b"counter-histories-v1"
 ).hexdigest()[:20]
+
+
+def _pandora_grants(events, entities, selected):
+    prismatic_by_hash = {}
+    for key, metadata in METADATA["augments"].items():
+        augment_id = int(key)
+        spell_hash = metadata.get("rootSpellHash")
+        if (
+            spell_hash is not None
+            and metadata.get("metadataStatus") == "verified"
+            and AUGMENT_CATALOG.get(key, {}).get("rarity") == "prismatic"
+            and augment_id not in PANDORA_IDS
+        ):
+            prismatic_by_hash.setdefault(spell_hash, []).append(augment_id)
+
+    grants = []
+    for entity, participant in entities.items():
+        pandora = next(
+            (augment for augment in selected[participant] if augment in PANDORA_IDS), None
+        )
+        if pandora is None:
+            continue
+        root = METADATA["augments"].get(str(pandora), {}).get("rootSpellHash")
+        activated = None
+        grant_time = None
+        seen = set()
+        for time, _, _, action, owner, entry in events:
+            if owner != entity or action != "add":
+                continue
+            if activated is not None and time > activated + 1:
+                break
+            spell_hash = entry["hash"]
+            if spell_hash == root and not entry["snapshot"] and activated is None:
+                activated = time
+            candidates = prismatic_by_hash.get(spell_hash, [])
+            if (
+                activated is not None
+                and (grant_time is None or time == grant_time)
+                and not entry["snapshot"]
+                and spell_hash not in seen
+                and len(candidates) == 1
+            ):
+                grant_time = time
+                grants.append(
+                    {
+                        "participantId": participant,
+                        "pandoraId": pandora,
+                        "augmentId": candidates[0],
+                        "firstObservedAt": time,
+                    }
+                )
+            seen.add(spell_hash)
+    return grants
+
+
+def _pandora_replacements(events, entities, acquisition_hashes, grants):
+    by_frame = defaultdict(set)
+    for grant in grants:
+        by_frame[grant["participantId"], grant["firstObservedAt"]].add(grant["augmentId"])
+    if not by_frame:
+        return []
+    additions = defaultdict(set)
+    removals = defaultdict(set)
+    granted_hashes = {
+        METADATA["augments"][str(augment)]["rootSpellHash"]: augment
+        for candidates in by_frame.values()
+        for augment in candidates
+    }
+    for time, _, _, action, entity, entry in events:
+        participant = entities.get(entity)
+        candidates = by_frame.get((participant, time))
+        if candidates is None or action not in ("add", "remove") or entry["snapshot"]:
+            continue
+        key = participant, time, entry["slot"]
+        if action == "add" and (augment := granted_hashes.get(entry["hash"])) in candidates:
+            additions[key].add(augment)
+        if action == "remove" and (augment := acquisition_hashes.get((entity, entry["hash"]))):
+            if augment not in PANDORA_IDS:
+                removals[key].add(augment)
+    replacements = []
+    for key, added in additions.items():
+        removed = removals.get(key, ())
+        if len(added) != 1 or len(removed) != 1 or added == removed:
+            continue
+        participant, time, _ = key
+        replacements.append(
+            {
+                "participantId": participant,
+                "augmentId": next(iter(removed)),
+                "replacementAugmentId": next(iter(added)),
+                "time": time,
+            }
+        )
+    return replacements
+
+
+def project_pandora_replacements(trackers):
+    if not trackers:
+        return trackers
+    provenance = trackers.get("provenance", {})
+    acquisitions = provenance.get("augmentAcquisitions", ())
+    grants = provenance.get("pandoraGrants", ())
+    replacements = list(provenance.get("augmentReplacements", ()))
+    known = {(row["participantId"], row["augmentId"]) for row in replacements}
+    for opening in acquisitions:
+        owner = opening["participantId"]
+        pandora_id = opening["augmentId"]
+        opened_at = opening["firstObservedAt"]
+        if pandora_id not in PANDORA_IDS:
+            continue
+        replaced_at = min(
+            (
+                row["firstObservedAt"]
+                for row in grants
+                if row["participantId"] == owner
+                and row["pandoraId"] == pandora_id
+                and row["firstObservedAt"] >= opened_at
+            ),
+            default=opened_at,
+        )
+        for prior in acquisitions:
+            augment_id = prior["augmentId"]
+            if (
+                prior["participantId"] == owner
+                and augment_id not in PANDORA_IDS
+                and prior["firstObservedAt"] < opened_at
+                and (owner, augment_id) not in known
+            ):
+                replacements.append(
+                    {"participantId": owner, "augmentId": augment_id, "time": replaced_at}
+                )
+                known.add((owner, augment_id))
+    if len(replacements) == len(provenance.get("augmentReplacements", ())):
+        return trackers
+    if len(replacements) == len(provenance.get("augmentReplacements", ())):
+        return trackers
+    return {**trackers, "provenance": {**provenance, "augmentReplacements": replacements}}
+
+
+def _transmute_grants(events, entities, selected):
+    owners = {
+        entity: (participant, set(selected[participant]) & TRANSMUTE_RULES.keys())
+        for entity, participant in entities.items()
+        if set(selected[participant]) & TRANSMUTE_RULES.keys()
+    }
+    if not owners:
+        return []
+    spell_augments = {}
+    for key, metadata in METADATA["augments"].items():
+        if metadata.get("metadataStatus") == "verified" and metadata.get("rootSpellHash"):
+            spell_augments.setdefault(metadata["rootSpellHash"], []).append(int(key))
+    seen = {entity: set() for entity in owners}
+    grants = []
+    for time, batch in groupby(events, key=lambda event: event[0]):
+        live = {}
+        observed = {}
+        for _, _, _, action, entity, entry in batch:
+            if action != "add" or entity not in owners:
+                continue
+            candidates = spell_augments.get(entry["hash"], ())
+            if len(candidates) != 1:
+                continue
+            augment = candidates[0]
+            observed.setdefault(entity, set()).add(augment)
+            if not entry["snapshot"] and augment not in seen[entity]:
+                live.setdefault(entity, set()).add(augment)
+        for entity, augments in live.items():
+            participant, eligible = owners[entity]
+            markers = augments & TRANSMUTE_RULES.keys()
+            if len(markers) != 1 or not markers <= eligible:
+                continue
+            marker = next(iter(markers))
+            rarity, expected_count = TRANSMUTE_RULES[marker]
+            rewards = {
+                augment
+                for augment in augments - markers - PANDORA_IDS
+                if rarity is None or AUGMENT_CATALOG.get(str(augment), {}).get("rarity") == rarity
+            }
+            if len(rewards) == expected_count:
+                grants.extend(
+                    {
+                        "participantId": participant,
+                        "grantingAugmentId": marker,
+                        "augmentId": reward,
+                        "firstObservedAt": time,
+                    }
+                    for reward in sorted(rewards)
+                )
+        for entity, augments in observed.items():
+            seen[entity].update(augments)
+    return grants
+
+
+def _soul_grants(events, entities):
+    roots = {}
+    direct = set()
+    grants = {}
+    direct_roots = {
+        root: soul
+        for soul in SOUL_CHILDREN.values()
+        if (root := METADATA["augments"].get(str(soul), {}).get("rootSpellHash")) is not None
+    }
+    for time, _, _, operation, entity, entry in events:
+        if operation != "add" or entry["snapshot"] or entry["source"] != entity:
+            continue
+        effect = entry["hash"]
+        if effect in direct_roots:
+            direct.add((entity, direct_roots[effect]))
+        elif effect == OMNI_SOUL_ROOT:
+            roots[entity] = time
+        elif effect in SOUL_CHILDREN and entity in roots:
+            soul = SOUL_CHILDREN[effect]
+            # Cloud can arrive after the other two grants in a live acquisition.
+            limit = 2.5 if effect == CLOUD_SOUL else 1.7
+            if (entity, soul) not in direct and 0 <= time - roots[entity] <= limit:
+                grants.setdefault(
+                    (entity, soul),
+                    {
+                        "participantId": entities[entity],
+                        "grantingAugmentId": OMNI_SOUL,
+                        "augmentId": soul,
+                        "firstObservedAt": time,
+                    },
+                )
+    return list(grants.values())
 
 
 def _varuint(payload, cursor, mapping):
@@ -271,7 +521,11 @@ def decode_buff_remove(payload):
 
 
 def _footer_identity_order(path, participants, expected_build=None):
-    """Reconcile replay order with caller IDs without assuming backend ordering."""
+    return _footer_roster(path, participants, expected_build)[0]
+
+
+def _footer_roster(path, participants, expected_build=None):
+    """Return footer rows paired with validated caller participant IDs in replay order."""
     with Path(path).open("rb") as stream:
         if expected_build is not None:
             header = stream.read(15)
@@ -330,7 +584,7 @@ def _footer_identity_order(path, participants, expected_build=None):
             ordered.append(targets[key])
     if len(set(ordered)) != len(ordered):
         raise ValueError("Duplicate augment replay participant identity")
-    return ordered
+    return ordered, raw
 
 
 def _counter_bindings(metadata):
@@ -434,12 +688,15 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
     roster = {973: set(), 1214: set()}
     packets = []
     quest_packets = []
+    attribute_blocks = []
     seen_packets = set()
     for packet_order, (kind, chunk, time, packet_id, sender, payload) in enumerate(
         iter_blocks(path, new_format=True)
     ):
         if kind == 2 and chunk == 1 and packet_id in roster:
             roster[packet_id].add(sender)
+        if packet_id == ATTRIBUTE_PROFILE["packetId"]:
+            attribute_blocks.append((kind, chunk, time, packet_id, sender, payload))
         if packet_id in (304, 1175):
             quest_packets.append((time, packet_order, kind, packet_id, payload))
         if packet_id in (631, 817, 838):
@@ -458,6 +715,12 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
         if (metadata := METADATA["augments"].get(str(augment)))
         and metadata.get("rootSpellHash") is not None
     }
+    if build == "16.23.841.8428":
+        acquisition_hashes.update(
+            ((entity, ECHO_CAST_REPLAY_HASH), 2062)
+            for entity, participant in entities.items()
+            if 2062 in selected[participant]
+        )
     acquisitions = {}
     counts = {631: 0, 817: 0, 838: 0}
     for time, order, kind, packet_id, sender, payload in packets:
@@ -494,12 +757,28 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 )
             )
             counts[packet_id] += 1
+    # Keyframes may be stored after newer stream events. Timeline order owns state.
+    events.sort(key=lambda event: (event[0], event[1]))
+    pandora_grants = _pandora_grants(events, entities, selected)
+    transmute_grants = _transmute_grants(events, entities, selected)
+    result["provenance"]["pandoraGrants"] = pandora_grants
+    result["provenance"]["augmentReplacements"] = _pandora_replacements(
+        events, entities, acquisition_hashes, pandora_grants
+    )
+    result["provenance"]["transmuteGrants"] = transmute_grants
+    result["provenance"]["soulGrants"] = _soul_grants(events, entities)
+    grant_starts = {}
+    for grant in (*pandora_grants, *transmute_grants):
+        participant = grant["participantId"]
+        augment = grant["augmentId"]
+        if augment not in selected[participant]:
+            selected[participant].append(augment)
+            grant_starts[(participant, augment)] = grant["firstObservedAt"]
+            acquisitions[(participant, augment)] = grant["firstObservedAt"]
     result["provenance"]["augmentAcquisitions"] = [
         {"participantId": participant, "augmentId": augment, "firstObservedAt": time}
         for (participant, augment), time in sorted(acquisitions.items())
     ]
-    # Keyframes may be stored after newer stream events. Timeline order owns state.
-    events.sort(key=lambda event: (event[0], event[1]))
     rows = {}
     hash_to_augments = {}
     for entity, participant in entities.items():
@@ -528,7 +807,15 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
             candidates = hash_to_augments.get((entity, entry["hash"]), [])
             if len(candidates) == 1:
                 augment_id, binding_hash = candidates[0]
-                instance = {"values": {}, "peakValues": {}, "startedAt": time, "ended": False}
+                if time < grant_starts.get((entities[entity], augment_id), 0):
+                    continue
+                instance = {
+                    "values": {},
+                    "history": {},
+                    "peakValues": {},
+                    "startedAt": time,
+                    "ended": False,
+                }
                 rows[(entity, augment_id)]["bindings"][binding_hash]["instances"].append(instance)
                 active[key] = {
                     "hash": entry["hash"],
@@ -550,6 +837,7 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                     # Same-hash removal at the birth timestamp cannot prove
                     # which instance it names. Retain no ambiguous values.
                     instance["values"] = {}
+                    instance["history"] = {}
                     instance["peakValues"] = {}
                 instance["ended"] = True
                 active.pop(key)
@@ -557,6 +845,9 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
             bound = active[key]
             for index, value in entry["values"]:
                 bound["instance"]["values"][index] = (value, time, observation_order)
+                history = bound["instance"]["history"].setdefault(index, [])
+                if not history or history[-1]["value"] != value:
+                    history.append({"time": time, "value": value})
                 if index in bound["peakIndices"]:
                     observed = (value, time, observation_order)
                     prior = bound["instance"]["peakValues"].get(index)
@@ -568,7 +859,14 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
         if entry.get("questTracker", {}).get("streamMode") == "native-u32-add"
     }
     quest_observations, quest_provenance = observe_quests(
-        quest_packets, build=build, additive_quests=additive_quests
+        quest_packets,
+        build=build,
+        additive_quests=additive_quests,
+        history_quests={
+            entry["questTracker"]["questId"]
+            for entry in METADATA["augments"].values()
+            if entry.get("questTracker")
+        },
     )
     incomplete = False
     binding_coverage = []
@@ -648,6 +946,13 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                         if metric_historical
                         else "current-instance",
                     }
+                    history = [
+                        {"start": candidate["startedAt"], "samples": samples}
+                        for candidate in binding["instances"]
+                        if (samples := candidate["history"].get(counter["index"]))
+                    ]
+                    if history:
+                        metric["history"] = history
                     if peak:
                         metric["aggregation"] = "max-observed"
                     key = (metric["label"], metric["unit"], metric["kind"], metric["scope"])
@@ -702,6 +1007,12 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
                 "observationPolicy": observed["policy"],
                 "decimals": 0,
             }
+            if samples := [
+                {"time": time, "value": value}
+                for time, value in observed.get("history", ())
+                if time >= acquired
+            ]:
+                metric["history"] = [{"start": acquired, "samples": samples}]
             row["metrics"] = [
                 prior
                 for prior in row["metrics"]
@@ -721,7 +1032,9 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
     result["status"] = "partial" if incomplete else "available"
     result["provenance"]["questProgress"] = quest_provenance
     try:
-        result["nativeAttributes"] = analyze_attributes(path, build, entities=entities)
+        result["nativeAttributes"] = analyze_attributes(
+            path, build, entities=entities, blocks=attribute_blocks
+        )
     except (ValueError, OSError, struct.error) as error:
         result["nativeAttributes"] = {
             "schema": "league-native-attributes/v1",

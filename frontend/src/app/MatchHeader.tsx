@@ -1,23 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { Effect } from "effect";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { getMatch, playSavedReplay } from "../api/client";
 import { matchKey } from "../api/resources";
-import { clock, dateLabel, modeLabel, number, patchLabel } from "../domain/format";
+import { clock, dateLabel, modeLabel, patchLabel } from "../domain/format";
 import type { MatchData } from "../domain/model";
 import { useUiStore } from "./store";
 
-function damageQuality(data: MatchData): string {
-  if (!data.analysisReady) return "Summary only · Analysis not ready";
-  if (!data.events.length && !data.damageSamples.length) return "No damage observations";
-  const matched = data.players.filter(
-    (player) => Math.floor(player.decoded) === player.expected,
-  ).length;
-  const observations = data.events.length
-    ? `${number(data.events.length)} ${data.events.length === 1 ? "instance" : "instances"}`
-    : `${number(data.damageSamples.length)} observations`;
-  return `${matched}/${data.players.length} damage totals matched · ${observations}`;
-}
 export function MatchHeader() {
   const [playing, setPlaying] = useState(false);
   const notify = useUiStore((state) => state.notify);
@@ -30,6 +20,13 @@ export function MatchHeader() {
     enabled: false,
   });
   const data = query.data;
+  const analysisNotice =
+    data &&
+    (!data.analysisReady
+      ? "Summary only · Analysis not ready"
+      : !data.events.length && !data.damageSamples.length
+        ? "No damage observations"
+        : null);
   const mode = data ? modeLabel(data.queueId, data.mapId) : null;
   const map = data?.mapId === 12 ? "Howling Abyss" : data?.mapId === 11 ? "Summoner’s Rift" : null;
   return (
@@ -77,14 +74,11 @@ export function MatchHeader() {
           <span className="app-match-mode">
             {data ? `${mode}${map && map !== mode ? ` · ${map}` : ""}` : "Loading mode…"}
           </span>
-          <small
-            className="app-match-quality"
-            role="note"
-            aria-label="Data quality"
-            title="Damage totals compare recorded damage with the final match summary. Counts describe available observations, not an estimated completeness percentage."
-          >
-            {data ? damageQuality(data) : "Checking recorded observations…"}
-          </small>
+          {analysisNotice && (
+            <small className="app-header-pending" role="note" aria-label="Data quality">
+              {analysisNotice}
+            </small>
+          )}
           <button
             className="app-play-replay"
             type="button"
@@ -93,14 +87,13 @@ export function MatchHeader() {
             onClick={() => {
               if (!id || playing) return;
               setPlaying(true);
-              void playSavedReplay(id)
-                .then((result) => notify(result.message))
-                .catch((error: unknown) =>
-                  notify(
-                    error instanceof Error ? error.message : "The replay could not be opened.",
-                  ),
-                )
-                .finally(() => setPlaying(false));
+              Effect.runFork(
+                playSavedReplay(id).pipe(
+                  Effect.tap((result) => Effect.sync(() => notify(result.message))),
+                  Effect.catch((error) => Effect.sync(() => notify(error.message))),
+                  Effect.ensuring(Effect.sync(() => setPlaying(false))),
+                ),
+              );
             }}
           >
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">

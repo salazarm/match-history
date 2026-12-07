@@ -4,6 +4,7 @@ import argparse
 import ast
 import html
 import json
+import math
 import re
 import struct
 from pathlib import Path
@@ -27,6 +28,23 @@ def strings(path):
         end = data.index(0, at)
         result[packed & mask] = data[at:end].decode("utf-8", "replace")
     return lambda key: result.get(xxh3_64_intdigest(key.lower().encode()) & mask)
+
+
+def fixed_calculations(spell):
+    """Read literal tooltip calculations without evaluating stat-dependent parts."""
+    result = {}
+    for name, calculation in spell.get("mSpellCalculations", {}).items():
+        if calculation.get("__type") != "GameCalculation" or any(
+            field in calculation for field in ("mMultiplier", "mRangedMultiplier")
+        ):
+            continue
+        parts = calculation.get("mFormulaParts", ())
+        if len(parts) != 1 or parts[0].get("__type") != "NumberCalculationPart":
+            continue
+        number = parts[0].get("mNumber")
+        if type(number) in (float, int) and math.isfinite(number):
+            result[name.lower()] = (number, calculation.get("mDisplayAsPercent") is True)
+    return result
 
 
 def main():
@@ -90,6 +108,7 @@ def main():
             for row in spell.get("DataValues", [])
             if row.get("values") and all(v == row["values"][0] for v in row["values"])
         }
+        fixed = fixed_calculations(spell)
         unresolved = set()
 
         def localize(match):
@@ -106,6 +125,10 @@ def main():
             if match[1].lower() == "spellname":
                 return "your ability"
             expression = match[1].split(".0")[0]
+            if expression.lower() in fixed and expression.lower() not in numbers:
+                number, percent = fixed[expression.lower()]
+                suffix = "%" if percent and not match.string[match.end() :].startswith("%") else ""
+                return f"{number * (100 if percent else 1):.5g}{suffix}"
             try:
                 tree = ast.parse(expression, mode="eval")
 
@@ -135,9 +158,13 @@ def main():
 
         raw = re.sub(r"@([^@]+)@", variable, raw)
         raw = re.sub(r"<br\s*/?>", "\n", raw, flags=re.I)
+        raw = re.sub(r"(?i)%i:goldCoins%\s*(\d+(?:\.\d+)?)(?=\s*</gold>)", r"\1 Gold", raw)
         raw = re.sub(r"%i:[^%]+%", "", raw)
         text = html.unescape(re.sub("<[^>]+>", "", raw)).strip()
         text = re.sub(r"[ \t]+", " ", text)
+        if identity == "2132" and text == "Gain (scales) Omnivamp.":
+            text = "Gain 10% omnivamp plus 3.5 percentage points per 100 ability power."
+            unresolved.discard("Calc_Vamp")
         name = lookup(value.get("NameTra", ""))
         descriptions[identity] = {
             "description": text,

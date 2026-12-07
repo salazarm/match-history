@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncHistory } from "../../api/client";
@@ -47,13 +48,20 @@ const fixture = HistorySchema.parse({
   })),
 });
 vi.mock("../../api/resources", () => ({
-  useHistory: () => ({ data: fixture, isPending: false, error: null, refetch: vi.fn() }),
+  useHistory: () => ({
+    data: fixture,
+    isPending: false,
+    error: null,
+    refetch: vi.fn(async () => ({ data: fixture })),
+  }),
   useCatalog: () => ({ data: undefined }),
   matchKey: (id: string) => ["match", id],
 }));
 vi.mock("../../api/assets", () => ({ warmMatch: vi.fn() }));
 vi.mock("../../api/client", () => ({
-  getMatch: vi.fn(),
+  getMatch: vi.fn(async () => {
+    throw new Error("Match prefetch is unavailable in this fixture");
+  }),
   requestAnalysis: vi.fn(),
   syncHistory: vi.fn(),
 }));
@@ -84,7 +92,9 @@ function mount() {
 }
 describe("history", () => {
   it("reports exactly what an explicit sync refreshed", async () => {
-    vi.mocked(syncHistory).mockResolvedValue({ addedIds: ["NA1_18"], changedIds: ["NA1_1"] });
+    vi.mocked(syncHistory).mockReturnValue(
+      Effect.succeed({ addedIds: ["NA1_18"], changedIds: ["NA1_1"] }),
+    );
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>

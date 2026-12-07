@@ -124,6 +124,10 @@
   justify-content: flex-end;
   gap: 4px;
 }
+.mo-team-kda {
+  color: #f0e6d2;
+  white-space: nowrap;
+}
 .mo-table {
   width: 100%;
   border-collapse: collapse;
@@ -234,6 +238,7 @@
   font-size: 9px;
   overflow: hidden;
   flex: none;
+  padding: 0;
 }
 .mo-icon img {
   width: 100%;
@@ -367,18 +372,19 @@
   flex-wrap: nowrap;
   flex: none;
 }
-.mo-augments .mo-icon {
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
+.mo-augment-more {
+  color: #e5c47f;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }
-.mo .mo-augment-silver {
+.mo-icon.mo-augment-silver {
   border-color: #aab6c1;
 }
-.mo .mo-augment-gold {
+.mo-icon.mo-augment-gold {
   border-color: #d7b868;
 }
-.mo .mo-augment-prismatic {
+.mo-icon.mo-augment-prismatic {
   border-color: #c9a0ec;
 }
 .mo button.mo-player {
@@ -490,6 +496,26 @@
 .mo-asset-tooltip p {
   margin: 10px 0;
 }
+.mo-asset-tooltip.mo-interactive-asset-panel {
+  z-index: 9999;
+  pointer-events: auto;
+}
+.mo-augment-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mo-augment-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
 .mo-asset-tooltip section {
   border-top: 1px solid #31454c;
   margin-top: 12px;
@@ -512,8 +538,28 @@
   padding: 0;
   border-radius: 0;
 }
-.mo .mo-augments .mo-icon {
+.mo-icon.mo-augment-icon,
+.mo-icon.mo-augment-more {
+  width: 23px;
+  height: 23px;
   border-radius: 50%;
+}
+.mo-augment-replaced {
+  position: relative;
+}
+.mo-augment-replaced img {
+  opacity: 0.5;
+}
+.mo-augment-replacement-mark {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #fff1cf;
+  background: #101b23;
+  border-radius: 50%;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 1;
 }
 .mo-augment-detail {
   display: flex;

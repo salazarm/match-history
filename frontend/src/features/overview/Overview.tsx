@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCatalog, useMatchStats } from "../../api/resources";
 import { Portrait } from "../../components/Portrait";
 import type { Catalog, MatchData, Player, TimeRange } from "../../domain/model";
-import { AssetIcon, type AssetKind } from "./AssetIcon";
+import { AssetIcon, type AssetKind, AugmentList, assetStatistics } from "./AssetIcon";
+import { AugmentSlots, orderedAugmentIds } from "./AugmentSlots";
 import { FinalStats } from "./FinalStats";
 import { OverviewTimeline } from "./OverviewTimeline";
 import { createOverviewProjection } from "./overviewProjection";
@@ -127,14 +128,20 @@ function IconList({
   catalog,
   data,
   participantId,
+  time,
+  from,
   inventory = false,
+  totalsOnly = false,
 }: {
   kind: AssetKind;
   ids?: (number | null)[];
   catalog?: Catalog;
   data: MatchData;
   participantId?: number;
+  time?: number;
+  from?: number;
   inventory?: boolean;
+  totalsOnly?: boolean;
 }) {
   if (!ids) return <span className="mo-empty">Unavailable</span>;
   const slots = inventory
@@ -152,6 +159,9 @@ function IconList({
               catalog={catalog}
               data={data}
               participantId={participantId}
+              time={time}
+              from={from}
+              totalsOnly={totalsOnly}
             />
           ) : (
             <span
@@ -179,7 +189,9 @@ export function Overview({
   onInspectPlayer?: (id: number) => void;
   onAnalyze?: () => void;
 }) {
-  const [range, setRange] = useState<TimeRange>({ from: 0, until: originalData.duration });
+  const [time, setTime] = useState(originalData.duration);
+  const [range, setRange] = useState<TimeRange>();
+  const endpoint = range?.until ?? time;
   const [view, setView] = useState<"scoreboard" | "final">("scoreboard");
   const viewId = useId();
   const requestedFinalStats = useRef<string | null>(null);
@@ -199,8 +211,12 @@ export function Overview({
     () => createOverviewProjection(originalData, stats.data),
     [originalData, stats.data],
   );
-  const moment = useMemo(() => projection.at(range.until), [projection, range.until]);
+  const moment = useMemo(() => projection.at(endpoint), [projection, endpoint]);
   const data = moment.data;
+  const assetData = useMemo(
+    () => ({ ...originalData, augmentStatBonuses: data.augmentStatBonuses }),
+    [originalData, data.augmentStatBonuses],
+  );
   const details = moment.stats?.details ?? data.matchDetails;
   const map = details?.match?.mapId ?? data.mapId;
   const byId = new Map(details?.players.map((player) => [player.id, player]) ?? []),
@@ -218,6 +234,33 @@ export function Overview({
   const teams = [...new Set(data.players.map((player) => player.team))];
   const player = data.players.find((person) => person.id === selected),
     detail = player ? byId.get(player.id) : undefined;
+  const playerAugments = player
+    ? orderedAugmentIds(detail?.augments, data, player.id, moment.time)
+    : [];
+  const earlierItems =
+    range && player
+      ? [
+          ...new Set([
+            ...(assetData.itemTrackers?.players
+              .find((entry) => entry.participantId === player.id)
+              ?.items.map((item) => item.itemId) ?? []),
+            ...assetData.progression.purchases.flatMap((event) =>
+              event.participantId === player.id && event.time <= range.until && event.itemId
+                ? [event.itemId]
+                : [],
+            ),
+            ...(assetData.itemDamage?.flatMap((hit) =>
+              hit.participantId === player.id ? [hit.itemId] : [],
+            ) ?? []),
+          ]),
+        ].filter(
+          (id) =>
+            !detail?.items.includes(id) &&
+            assetStatistics(assetData, "items", id, player.id, range.until, range.from).some(
+              (stat) => stat.selectionTotal,
+            ),
+        )
+      : [];
   useEffect(() => {
     if (selected !== null) closeRef.current?.focus();
   }, [selected]);
@@ -252,7 +295,16 @@ export function Overview({
           )}
         </div>
       </div>
-      <OverviewTimeline data={originalData} value={range} onChange={setRange} />
+      <OverviewTimeline
+        data={originalData}
+        value={time}
+        onChange={setTime}
+        range={range}
+        onRangeChange={(next) => {
+          if (!next && range) setTime(range.until);
+          setRange(next);
+        }}
+      />
       {view === "scoreboard" && stats.error && (
         <p className="mo-message mo-error" role="status">
           {stats.error.message}
@@ -316,7 +368,6 @@ export function Overview({
                 const members = data.players.filter((person) => person.team === teamId),
                   team = details?.teams.find((item) => String(item.id) === teamId);
                 const labels: Record<string, string> = {
-                  champion: "Kills",
                   tower: "Turrets",
                   inhibitor: "Inhibitors",
                   dragon: "Dragons",
@@ -329,13 +380,28 @@ export function Overview({
                     ([key, objective]) =>
                       labels[key] &&
                       typeof objective.kills === "number" &&
-                      (map !== 12 || ["champion", "tower", "inhibitor"].includes(key)),
+                      (map !== 12 || ["tower", "inhibitor"].includes(key)),
                   )
                   .map(([key, objective]) => `${labels[key]}: ${objective.kills}`);
                 const golds = members.map((person) => value(person, "goldEarned")),
                   totalGold = golds.every((amount) => amount !== null)
                     ? golds.reduce<number>((total, amount) => total + (amount ?? 0), 0)
                     : null;
+                const totals = members.reduce<{
+                  kills: number;
+                  deaths: number;
+                  assists: number | null;
+                }>(
+                  (total, person) => ({
+                    kills: total.kills + person.kills,
+                    deaths: total.deaths + person.deaths,
+                    assists:
+                      total.assists === null || person.assists == null
+                        ? null
+                        : total.assists + person.assists,
+                  }),
+                  { kills: 0, deaths: 0, assists: 0 },
+                );
                 return (
                   <section
                     key={teamId}
@@ -355,6 +421,10 @@ export function Overview({
                           : ""}
                       </span>
                       <small>
+                        <strong className="mo-team-kda">
+                          K / D / A {number(totals.kills)} / {number(totals.deaths)} /{" "}
+                          {totals.assists === null ? "—" : number(totals.assists)}
+                        </strong>
                         {totalGold !== null && (
                           <span className="mo-team-gold">
                             <MetricIcon metric="gold" />
@@ -463,26 +533,22 @@ export function Overview({
                                       ),
                                     )}
                                   </section>
-                                  <section className="mo-augments" aria-label="Recorded augments">
-                                    {Object.entries(build?.augments.filter(Boolean) ?? []).map(
-                                      ([slot, id]) => (
-                                        <AssetIcon
-                                          key={`${slot}:${id}`}
-                                          kind="augments"
-                                          id={id}
-                                          participantId={person.id}
-                                          catalog={catalog}
-                                          data={data}
-                                        />
-                                      ),
-                                    )}
-                                  </section>
+                                  <AugmentSlots
+                                    ids={build?.augments}
+                                    participantId={person.id}
+                                    catalog={catalog}
+                                    data={assetData}
+                                    time={moment.time}
+                                    from={range?.from}
+                                  />
                                   <IconList
                                     kind="items"
                                     ids={build?.items}
                                     participantId={person.id}
+                                    time={moment.time}
+                                    from={range?.from}
                                     catalog={catalog}
-                                    data={data}
+                                    data={assetData}
                                   />
                                 </div>
                               </td>
@@ -519,21 +585,17 @@ export function Overview({
                   <h4>Summoner spells</h4>
                   <IconList kind="spells" ids={detail?.spells} catalog={catalog} data={data} />
                 </section>
-                {!!detail?.augments.some(Boolean) && (
+                {playerAugments.length > 0 && (
                   <section>
                     <h4>Augments</h4>
-                    {Object.entries(detail.augments.filter(Boolean)).map(([slot, id]) => (
-                      <div key={`${slot}:${id}`} className="mo-augment-detail">
-                        <AssetIcon
-                          kind="augments"
-                          id={id}
-                          participantId={player.id}
-                          catalog={catalog}
-                          data={data}
-                        />
-                        <span>{catalog?.augments[String(id)]?.name ?? `Augment ${id}`}</span>
-                      </div>
-                    ))}
+                    <AugmentList
+                      ids={playerAugments}
+                      participantId={player.id}
+                      catalog={catalog}
+                      data={assetData}
+                      time={moment.time}
+                      from={range?.from}
+                    />
                   </section>
                 )}
                 <section>
@@ -543,10 +605,27 @@ export function Overview({
                     ids={detail?.items}
                     inventory
                     participantId={player.id}
+                    time={moment.time}
+                    from={range?.from}
                     catalog={catalog}
-                    data={data}
+                    data={assetData}
                   />
                 </section>
+                {earlierItems.length > 0 && (
+                  <section>
+                    <h4>Earlier items with measured impact</h4>
+                    <IconList
+                      kind="items"
+                      ids={earlierItems}
+                      catalog={catalog}
+                      data={assetData}
+                      participantId={player.id}
+                      time={moment.time}
+                      from={range?.from}
+                      totalsOnly
+                    />
+                  </section>
+                )}
                 <section>
                   <h4>Runes</h4>
                   {!detail?.runes?.styles.flatMap((style) => style.selections).length && (

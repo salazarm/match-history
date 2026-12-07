@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { playSavedReplay } from "../api/client";
@@ -12,7 +13,7 @@ beforeEach(() => {
   vi.mocked(playSavedReplay).mockReset();
   useUiStore.setState({ toasts: [] });
 });
-it("shows date, mode and evidence quality once without replay identifiers", () => {
+it("shows date and mode without damage counts or replay identifiers", () => {
   const client = new QueryClient();
   const data = MatchDataSchema.parse({
     matchId: "NA1_123",
@@ -50,14 +51,12 @@ it("shows date, mode and evidence quality once without replay identifiers", () =
   );
   const header = screen.getByTestId("app-header");
   expect(within(header).getByText("ARAM: Mayhem · Howling Abyss")).toBeTruthy();
-  expect(within(header).getByRole("note", { name: "Data quality" }).textContent).toContain(
-    "1/1 damage totals matched · 1 instance",
-  );
+  expect(header.textContent).not.toContain("damage totals matched");
   expect(header.querySelector("time")?.getAttribute("datetime")).toBe(data.playedAt);
   expect(header.textContent).not.toContain("LOCAL REPLAY");
   expect(header.textContent).not.toContain("private-replay.rofl");
 });
-it("reserves metadata while loading and avoids reporting verification without observations", () => {
+it("reserves metadata while loading", () => {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -69,7 +68,7 @@ it("reserves metadata while loading and avoids reporting verification without ob
   expect(screen.getByRole("region", { name: "Match information" }).getAttribute("aria-busy")).toBe(
     "true",
   );
-  expect(screen.getByText("Checking recorded observations…")).toBeTruthy();
+  expect(screen.getByText("Loading mode…")).toBeTruthy();
 });
 
 it("does not call coincidentally equal zero totals verified when damage evidence is absent", () => {
@@ -136,8 +135,8 @@ it("plays only on explicit click, shows a pending state, and reports the accepte
     throw Error("Request not initialized");
   };
   vi.mocked(playSavedReplay).mockReturnValue(
-    new Promise((resolve) => {
-      finish = resolve;
+    Effect.callback((resume) => {
+      finish = (value) => resume(Effect.succeed(value));
     }),
   );
   renderPlaybackHeader();
@@ -154,8 +153,8 @@ it("plays only on explicit click, shows a pending state, and reports the accepte
   expect(screen.getByRole("button", { name: "Play replay" }).getAttribute("disabled")).toBeNull();
 });
 it("shows League playback failures without navigating or losing match metadata", async () => {
-  vi.mocked(playSavedReplay).mockRejectedValue(
-    new Error("Close the current game before opening a replay."),
+  vi.mocked(playSavedReplay).mockReturnValue(
+    Effect.fail(new Error("Close the current game before opening a replay.")),
   );
   renderPlaybackHeader();
   fireEvent.click(screen.getByRole("button", { name: "Play replay" }));

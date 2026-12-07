@@ -25,6 +25,9 @@ class LeagueClient:
         self.failure = None
         self.sessions = 0
         self.block_before_watch = False
+        self.no_session = False
+        self.active_game = None
+        self.metadata_after_registration = {"state": "watch"}
 
     def request(self, endpoint, *, method="GET", body=None):
         self.calls.append((endpoint, method, body))
@@ -32,14 +35,22 @@ class LeagueClient:
             raise OSError("private connection details must not escape")
         if endpoint == "/lol-gameflow/v1/session":
             self.sessions += 1
+            if self.no_session:
+                raise urllib.error.HTTPError(endpoint, 404, "Missing", {}, io.BytesIO())
             phase = "InProgress" if self.block_before_watch and self.sessions > 1 else self.phase
             return {"phase": phase, "gameClient": {"running": self.running}}
+        if endpoint == "/lol-gameflow/v1/gameflow-phase":
+            return self.phase
+        if endpoint == "/lol-gameflow/v1/active-game":
+            if self.active_game is None:
+                raise urllib.error.HTTPError(endpoint, 404, "Missing", {}, io.BytesIO())
+            return self.active_game
         if endpoint == "/lol-replays/v1/configuration":
             return {"isLoggedIn": True, "isReplaysEnabled": True, "gameVersion": self.version}
         if endpoint == "/lol-replays/v1/rofls/path":
             return self.folder
         if "/create/gameVersion/" in endpoint:
-            self.metadata = {"state": "watch"}
+            self.metadata = self.metadata_after_registration
             return None
         if endpoint == "/lol-replays/v1/metadata/123":
             if self.metadata is None:
@@ -107,6 +118,31 @@ class ReplayPlaybackTests(unittest.TestCase):
                 )
             ],
         )
+
+    def test_idle_client_can_report_no_session(self):
+        self.client.no_session = True
+        self.client.phase = "None"
+        self.assertEqual(
+            play_saved_replay(self.root, "NA1_123", self.client)["status"], "launch_requested"
+        )
+
+    def test_staged_replay_must_be_ready_in_league_before_watch(self):
+        self.client.metadata = {"state": "download"}
+        self.client.metadata_after_registration = {"state": "download"}
+        with self.assertRaises(ReplayPlaybackError) as error:
+            play_saved_replay(self.root, "NA1_123", self.client)
+        self.assertEqual(error.exception.code, "not_ready")
+        self.assertTrue((Path(self.client.folder) / "NA1-123.rofl").is_file())
+        self.assertEqual(self.client.watch_calls(), [])
+
+    def test_missing_session_does_not_allow_playback_with_active_game(self):
+        self.client.no_session = True
+        self.client.phase = "None"
+        self.client.active_game = {"gameId": 456}
+        with self.assertRaises(ReplayPlaybackError) as error:
+            play_saved_replay(self.root, "NA1_123", self.client)
+        self.assertEqual(error.exception.code, "game_active")
+        self.assertEqual(self.client.watch_calls(), [])
 
     def test_missing_or_modified_archives_never_contact_the_client(self):
         self.archive.write_bytes(b"changed")

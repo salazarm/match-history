@@ -67,11 +67,14 @@ export function graphCurves(
     };
   });
 }
+function plotX(time: number, range: TimeRange): number {
+  return 58 + ((time - range.from) / Math.max(0.001, range.until - range.from)) * 924;
+}
+
 function plotPath(points: Point[], range: TimeRange, max: number): string {
   const first = points[0];
   if (!first || first.time > range.until) return "";
-  const x = (time: number) =>
-    58 + ((time - range.from) / Math.max(0.001, range.until - range.from)) * 924;
+  const x = (time: number) => plotX(time, range);
   const y = (value: number) => 480 - (value / max) * 456;
   let path = `M${x(Math.max(range.from, first.time))},${y(at(points, range.from))}`;
   for (const point of points)
@@ -83,15 +86,21 @@ const Plot = memo(function Plot({
   curves,
   enabled,
   range,
+  inspectedTime,
+  pinned,
   onInspect,
   onPin,
+  onUnpin,
   onDismiss,
 }: {
   curves: Curve[];
   enabled: number[];
   range: TimeRange;
+  inspectedTime: number | null;
+  pinned: boolean;
   onInspect: (time: number | null) => void;
   onPin: (time: number) => void;
+  onUnpin: (time: number) => void;
   onDismiss: () => void;
 }) {
   const clipId = useId(),
@@ -125,16 +134,22 @@ const Plot = memo(function Plot({
   );
   const inspect = (event: { clientX: number; currentTarget: Element }) => {
     const rect = event.currentTarget.getBoundingClientRect();
+    const viewWidth = Math.min(rect.width, (rect.height * 1000) / 530);
+    const viewLeft = rect.left + (rect.width - viewWidth) / 2;
     return Math.max(
       range.from,
       Math.min(
         range.until,
         range.from +
-          ((((event.clientX - rect.left) / Math.max(1, rect.width)) * 1000 - 58) / 924) *
+          ((((event.clientX - viewLeft) / Math.max(1, viewWidth)) * 1000 - 58) / 924) *
             (range.until - range.from),
       ),
     );
   };
+  const guideX =
+    inspectedTime !== null && inspectedTime >= range.from && inspectedTime <= range.until
+      ? plotX(inspectedTime, range)
+      : null;
   return (
     <div
       className="graph-interaction"
@@ -196,9 +211,20 @@ const Plot = memo(function Plot({
         onInspect(null);
       }}
       onClick={(event) => {
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
         keyboardTime.current = inspect(event);
         setCursor(keyboardTime.current);
         onPin(keyboardTime.current);
+      }}
+      onContextMenu={(event) => {
+        if (!pinned) return;
+        event.preventDefault();
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        keyboardTime.current = inspect(event);
+        setCursor(keyboardTime.current);
+        onUnpin(keyboardTime.current);
       }}
     >
       <svg className="damage-plot" viewBox="0 0 1000 530" aria-hidden="true">
@@ -229,6 +255,20 @@ const Plot = memo(function Plot({
             clipPath={`url(#${clipId})`}
           />
         ))}
+        {guideX !== null && (
+          <line
+            className="graph-guide"
+            x1={guideX}
+            x2={guideX}
+            y1="24"
+            y2="480"
+            stroke={pinned ? "#c8aa6e" : "#f0e6d2"}
+            strokeWidth={pinned ? 2 : 1}
+            strokeDasharray={pinned ? undefined : "4 3"}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
       </svg>
     </div>
   );
@@ -244,6 +284,7 @@ const Readout = memo(function Readout({
   time,
   metric,
   interval,
+  pinned,
   onClose,
 }: {
   data: MatchData;
@@ -252,6 +293,7 @@ const Readout = memo(function Readout({
   time: number;
   metric: GraphMetric;
   interval: number;
+  pinned: boolean;
   onClose: () => void;
 }) {
   const values = data.players
@@ -272,10 +314,13 @@ const Readout = memo(function Readout({
     <aside className="graph-readout" aria-label="Graph inspection">
       <header>
         <strong>{metric === "interval" ? "DAMAGE PER INTERVAL" : "VALUE · K/D/A · KS"}</strong>
+        {pinned && <small>Pinned · Right-click the graph or press Esc to unpin</small>}
         <span>{clock(time)}</span>
-        <button type="button" aria-label="Close graph inspection" onClick={onClose}>
-          ×
-        </button>
+        {pinned && (
+          <button type="button" aria-label="Unpin graph inspection" onClick={onClose}>
+            Unpin
+          </button>
+        )}
       </header>
       <div className="readout-body">
         <div className="readout-players">
@@ -405,6 +450,10 @@ export function Graphs({ data }: { data: MatchData }) {
   }, [dismiss]);
   const onInspect = useCallback((time: number | null) => setHover(time), []),
     onPin = useCallback((time: number) => setPinned(time), []);
+  const onUnpin = useCallback((time: number) => {
+    setPinned(null);
+    setHover(time);
+  }, []);
   const update = (change: Partial<MatchView>) =>
     useUiStore.getState().updateSession(data.matchId, change);
   const toggle = (id: number, checked: boolean) =>
@@ -477,24 +526,6 @@ export function Graphs({ data }: { data: MatchData }) {
           Champion eliminations
         </label>
         <small>Larger circles mean more eliminations. Hover or focus to inspect.</small>
-        {["100", "200"].map((team) => {
-          const members = data.players.filter((p) => p.team === team);
-          return (
-            <label key={team} style={{ color: teamColor(team) }}>
-              <input
-                type="checkbox"
-                checked={members.every((p) => actualEnabled.includes(p.id))}
-                onChange={(event) => {
-                  const keep = actualEnabled.filter((id) => !members.some((p) => p.id === id));
-                  update({
-                    enabled: event.target.checked ? [...keep, ...members.map((p) => p.id)] : keep,
-                  });
-                }}
-              />
-              {team === "100" ? "Blue" : "Red"} team
-            </label>
-          );
-        })}
         <small>
           {data.eliminations.length} eliminations ·{" "}
           {data.eliminationValidation.kdaVerified === false
@@ -507,8 +538,11 @@ export function Graphs({ data }: { data: MatchData }) {
           curves={curves}
           enabled={actualEnabled}
           range={actualRange}
+          inspectedTime={time}
+          pinned={pinned !== null}
           onInspect={onInspect}
           onPin={onPin}
+          onUnpin={onUnpin}
           onDismiss={dismiss}
         />
         <p className="graph-caption">
@@ -532,14 +566,36 @@ export function Graphs({ data }: { data: MatchData }) {
           label="Graph time window"
         />
         <div className="graph-legend">
-          {["100", "200"].map((team) => (
-            <section key={team}>
-              <h3 style={{ borderTopColor: teamColor(team) }}>
-                {team === "100" ? "BLUE" : "RED"} TEAM
-              </h3>
-              {data.players
-                .filter((p) => p.team === team)
-                .map((player) => (
+          {["100", "200"].map((team) => {
+            const members = data.players.filter((player) => player.team === team);
+            const selected = members.filter((player) => actualEnabled.includes(player.id)).length;
+            const label = team === "100" ? "Blue team" : "Red team";
+            return (
+              <section key={team}>
+                <h3 style={{ borderTopColor: teamColor(team) }}>
+                  <label className="graph-team-toggle">
+                    <input
+                      type="checkbox"
+                      checked={members.length > 0 && selected === members.length}
+                      disabled={members.length === 0}
+                      ref={(input) => {
+                        if (input) input.indeterminate = selected > 0 && selected < members.length;
+                      }}
+                      onChange={(event) => {
+                        const other = actualEnabled.filter(
+                          (id) => !members.some((p) => p.id === id),
+                        );
+                        update({
+                          enabled: event.target.checked
+                            ? [...other, ...members.map((p) => p.id)]
+                            : other,
+                        });
+                      }}
+                    />
+                    {label}
+                  </label>
+                </h3>
+                {members.map((player) => (
                   <label
                     key={player.id}
                     className={player.isSelf ? "graph-player self" : "graph-player"}
@@ -561,8 +617,9 @@ export function Graphs({ data }: { data: MatchData }) {
                     <strong>{number(cumulativeDamage(data, player.id, data.duration))}</strong>
                   </label>
                 ))}
-            </section>
-          ))}
+              </section>
+            );
+          })}
         </div>
         {time !== null &&
           createPortal(
@@ -573,6 +630,7 @@ export function Graphs({ data }: { data: MatchData }) {
               time={time}
               metric={metric}
               interval={interval}
+              pinned={pinned !== null}
               onClose={dismiss}
             />,
             document.body,

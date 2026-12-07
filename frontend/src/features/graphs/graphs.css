@@ -68,6 +68,13 @@
   border-top: 1px solid #785a28;
   border-bottom: 1px solid #263640;
 }
+.graph-team-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
 .graph-player {
   display: flex;
   align-items: center;

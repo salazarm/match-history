@@ -91,7 +91,7 @@ def decode_delta(payload):
     return {"owner": owner, "questId": quest, "delta": delta}
 
 
-def observe_quests(packets, *, build, additive_quests=()):
+def observe_quests(packets, *, build, additive_quests=(), history_quests=()):
     """Retain absolute observations; reconstruct only independently anchored streams.
 
     Input rows are (time, original packet index, kind, packet ID, payload).
@@ -142,6 +142,8 @@ def observe_quests(packets, *, build, additive_quests=()):
             "packetIndex": latest[1],
             "policy": "absolute-snapshot",
         }
+        if key[1] in history_quests:
+            observation["history"] = [(time, progress) for time, _, progress, _ in anchors]
         stream = sorted(deltas.get(key, []))
         if (
             stream
@@ -175,6 +177,8 @@ def observe_quests(packets, *, build, additive_quests=()):
                     "policy": "native-u32-add-validated-by-snapshots",
                     "deltaCount": len(stream),
                 }
+                if key[1] in history_quests:
+                    observation["history"] = list(zip(times, prefixes[1:]))
         observations[key] = observation
     return observations, {
         "status": "partial" if failures else "available",

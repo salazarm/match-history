@@ -6,7 +6,14 @@ import pathlib
 import urllib.request
 from functools import lru_cache
 
+from augment_damage import analyze_augment_damage, heavy_hitter_hits
+from augment_trackers import attach_recorded_trackers
 from damage_counters import add_counter
+from damage_origin import refresh_cached_origins
+from replay_augment_trackers import REVISION as TRACKER_REVISION
+from replay_augment_trackers import project_pandora_replacements
+from replay_casts import BUILD, replay_casts
+from replay_items import collector_bonus_gold, observed_item_damage
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -45,6 +52,21 @@ def match_data(document, root=None):
     root = pathlib.Path(root) if root is not None else HERE
     if document["schema"] != "league-match/v1":
         raise ValueError("Unsupported normalized schema")
+    document = refresh_cached_origins(document)
+    prior_trackers = document.get("analysis", {}).get("augmentTrackers")
+    relative = document.get("source", {}).get("archivePath")
+    if (
+        prior_trackers
+        and prior_trackers.get("revision") != TRACKER_REVISION
+        and document["source"].get("build") == BUILD
+        and isinstance(relative, str)
+    ):
+        replay = (root / relative).resolve()
+        if replay.is_relative_to((root / "replays").resolve()) and replay.is_file():
+            refreshed = {**document, "analysis": dict(document["analysis"])}
+            trackers = attach_recorded_trackers(refreshed, replay)
+            if trackers.get("status") in ("available", "partial"):
+                document = refreshed
     summary = document["summary"]
     self_player = next(
         (p for p in summary["participants"] if p["id"] == summary.get("selfParticipantId")), None
@@ -82,6 +104,53 @@ def match_data(document, root=None):
         if item_path.exists()
         else {}
     )
+    heavy_hitter_attacks = heavy_hitter_hits(document)
+    casts = replay_casts(document, root, heavy_hitter_attacks=heavy_hitter_attacks)
+    recorded_item_trackers = casts.pop("recordedItemTrackers", None) if casts is not None else None
+    item_damage = observed_item_damage(document)
+    protected_allies = {}
+    if casts is not None:
+        item_damage.update(casts.pop("elixirDamage"))
+        item_damage.update(casts.pop("periodicItemDamage"))
+        for index, attributed in casts.pop("titanicDamage").items():
+            item_damage.setdefault(index, attributed)
+        for index, attributed in casts.pop("bladeDamage").items():
+            item_damage.setdefault(index, attributed)
+        for index, attributed in casts.pop("spellbladeDamage").items():
+            item_damage.setdefault(index, attributed)
+        for index, attributed in casts.pop("energizedDamage").items():
+            item_damage.setdefault(index, attributed)
+        for index, attributed in casts.pop("sunfireDamage").items():
+            item_damage.setdefault(index, attributed)
+        unending_damage = casts.pop("unendingDamage")
+        healing = []
+        for pulse in casts["unendingHealing"]:
+            indices = pulse.pop("eventIndices")
+            if any(index in item_damage for index in indices):
+                continue
+            healing.append(pulse)
+            item_damage.update((index, unending_damage[index]) for index in indices)
+        casts["unendingHealing"] = healing
+        for index, attributed in casts.pop("ragebladeDamage").items():
+            item_damage.setdefault(index, attributed)
+        protected_allies = casts.pop("knightsVowAllies")
+    augment_damage = document.get("analysis", {}).get("augmentDamage")
+    bees_indices = set(casts.pop("beesDamageIndices", ())) if casts else set()
+    en_passant_indices = set(casts.pop("enPassantIndices", ())) if casts else set()
+    if (summary.get("details") or {}).get("players") and document["damage"].get("events"):
+        augment_damage = analyze_augment_damage(
+            document,
+            include_events=True,
+            casts=casts["events"] if casts else (),
+            bees_indices=bees_indices.difference(item_damage),
+            en_passant_indices=en_passant_indices.difference(item_damage),
+            heavy_hitter_indices={
+                hit["recordedDamageIndex"]
+                for player in (casts["heavyHitter"] if casts else ())
+                for hit in player["hits"]
+                if "recordedDamageIndex" in hit
+            },
+        )
     data = {
         "matchId": document["matchId"],
         "mapId": summary.get("mapId"),
@@ -90,6 +159,9 @@ def match_data(document, root=None):
         "matchDetails": summary.get("details"),
         "analysisReady": document["damage"].get("status") != "unavailable",
         "positionSource": document["eliminations"].get("positionSource"),
+        "collectorBonusGold": collector_bonus_gold(document)
+        if document["source"].get("build") == BUILD
+        else [],
         "result": ("victory" if self_player["win"] else "defeat")
         if self_player is not None
         else None,
@@ -105,12 +177,31 @@ def match_data(document, root=None):
                 e["amount"],
                 e.get("kind"),
                 e.get("instanceKind", "unknown"),
+                item_damage[index][1] if index in item_damage else e.get("effectName"),
             ]
-            for e in document["damage"]["events"]
+            for index, e in enumerate(document["damage"]["events"])
         ],
-        "itemTrackers": document.get("analysis", {}).get("itemTrackers"),
-        "augmentDamage": document.get("analysis", {}).get("augmentDamage"),
-        "augmentTrackers": document.get("analysis", {}).get("augmentTrackers"),
+        "itemDamage": [
+            {
+                "eventIndex": index,
+                "itemId": item_id,
+                "participantId": owner,
+                **(
+                    {"protectedParticipantId": protected_allies[index]}
+                    if index in protected_allies
+                    else {}
+                ),
+            }
+            for index, (item_id, _, owner) in item_damage.items()
+        ],
+        "itemTrackers": recorded_item_trackers or document.get("analysis", {}).get("itemTrackers"),
+        "augmentDamage": augment_damage,
+        "heavyHitterAutos": {
+            str(owner): [time for time, _ in hits] for owner, hits in heavy_hitter_attacks.items()
+        },
+        "augmentTrackers": project_pandora_replacements(
+            document.get("analysis", {}).get("augmentTrackers")
+        ),
         "nativeAttributes": document.get("analysis", {}).get("nativeAttributes"),
         "progression": document.get("progression", {}),
         "eliminations": document["eliminations"]["events"],
@@ -125,6 +216,8 @@ def match_data(document, root=None):
         "sampleIntervalSeconds": document["damage"].get("sampleIntervalSeconds", 0),
     }
     data["revision"] = match_revision(document["matchId"], root)
+    if casts is not None:
+        data["casts"] = casts
     stats_path = root / "cache/stats" / (document["matchId"] + ".json")
     if stats_path.exists():
         stats = json.loads(stats_path.read_text(encoding="utf8"))

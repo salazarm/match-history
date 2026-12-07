@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 
+import damage_validation
 from adapters import iter_blocks
 from damage_generated_js import PROFILES as JS_PROFILES
 from damage_generated_js import decode_damage as decode_generated_js
@@ -177,6 +178,7 @@ def decoder_revision(build):
     """Invalidate only the decoder profile whose implementation or evidence gate changed."""
     parts = [
         inspect.getsource(decode_damage).encode(),
+        inspect.getsource(damage_validation).encode(),
         inspect.getsource(iter_blocks).encode(),
         (pathlib.Path(__file__).parent / "damage_validation.py").read_bytes(),
         (pathlib.Path(__file__).parent / "damage_counters.py").read_bytes(),

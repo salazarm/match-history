@@ -11,15 +11,36 @@ export function Spikes({
   data: MatchData;
   onInspect?: (id: number, from: number, until: number) => void;
 }) {
+  const timelines = useUiStore((state) => state.spikeTimelines);
+  const setTimeline = useUiStore((state) => state.setSpikeTimeline);
   const spikes = [...(data.spikes || [])].sort(
     (a, b) => a.start - b.start || a.end - b.end || a.participantId - b.participantId,
   );
   return (
     <section className="spikes">
-      <h2>Spike Analyzer</h2>
-      <p className="feature-muted">
-        Damage spikes in match order, with nearby progression and resulting kills or assists.
-      </p>
+      {spikes.length > 0 && (
+        <fieldset
+          className="actions-switch spike-timeline-switch"
+          aria-label="Timelines for all spikes"
+        >
+          <label>
+            <input
+              type="checkbox"
+              checked={timelines.casts}
+              onChange={(event) => setTimeline("casts", event.currentTarget.checked)}
+            />
+            Casts
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={timelines.hits}
+              onChange={(event) => setTimeline("hits", event.currentTarget.checked)}
+            />
+            Hits
+          </label>
+        </fieldset>
+      )}
       {!spikes.length && <p>No damage spikes were identified in this match.</p>}
       {spikes.map((spike) => {
         const player = data.players.find((p) => p.id === spike.participantId);
@@ -79,13 +100,16 @@ export function Spikes({
                   .join(", ")}
               </p>
             ) : null}
-            <Actions
-              data={data}
-              range={{ from: spike.start, until: spike.end }}
-              participantIds={[player.id]}
-              compact
-              opponentsOnly
-            />
+            {(timelines.casts || timelines.hits) && (
+              <Actions
+                data={data}
+                range={{ from: spike.start, until: spike.end }}
+                participantIds={[player.id]}
+                compact
+                opponentsOnly
+                compactTimelines={timelines}
+              />
+            )}
             {outcomes.length > 0 && (
               <div className="spike-outcomes">
                 {outcomes.map((event) => {
@@ -106,3 +130,5 @@ export function Spikes({
     </section>
   );
 }
+
+import { useUiStore } from "../../app/store";

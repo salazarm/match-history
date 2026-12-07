@@ -100,6 +100,19 @@ class QuestTests(unittest.TestCase):
         self.assertEqual(observed[(3, QUEST)]["value"], 0)
         self.assertEqual(diagnostics["status"], "partial")
 
+    def test_history_keeps_validated_late_deltas_and_falls_back_to_observed_snapshots(self):
+        rows = [
+            (0, 0, 2, 1175, snapshot(0)),
+            (10, 1, 1, 304, delta(20)),
+            (60, 2, 2, 1175, snapshot(20)),
+            (65, 3, 1, 304, delta(15)),
+        ]
+        options = {"build": BUILD, "additive_quests": {QUEST}, "history_quests": {QUEST}}
+        observations, _ = observe_quests(rows, **options)
+        self.assertEqual(observations[(3, QUEST)]["history"], [(10, 20), (65, 35)])
+        observations, _ = observe_quests([*rows, (66, 4, 1, 304, b"")], **options)
+        self.assertEqual(observations[(3, QUEST)]["history"], [(0, 0), (60, 20)])
+
     def test_owner_quest_and_build_boundaries_and_unanchored_stream(self):
         observations, _ = self.observe([(10, 0, 1, 304, delta(100))])
         self.assertEqual(observations, {})

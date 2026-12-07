@@ -4,10 +4,32 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from replay_attributes import P, _bonus_records, analyze_attributes, decode_attribute_packet
+from replay_attributes import (
+    P,
+    _bonus_records,
+    analyze_attributes,
+    combat_observations,
+    decode_attribute_packet,
+)
 
 
 class NativeAttributesTests(unittest.TestCase):
+    def test_max_health_reads_the_second_field_and_invalidates_conflicting_snapshots(self):
+        full_health_group = struct.pack("<BIIBff", 32, 0x11223344, 3, 8, 835, 2500)
+        sparse_health_group = struct.pack("<BIIBf", 32, 0x11223344, 2, 4, 2750)
+        with patch("replay_attributes.decode_attribute_packet", side_effect=lambda value: value):
+            result = combat_observations(
+                [
+                    (10, full_health_group),
+                    (20, sparse_health_group),
+                    (20, full_health_group),
+                    (30, sparse_health_group),
+                    (40, full_health_group[:-1]),
+                ],
+                {0x11223344: 7},
+            )
+        self.assertEqual(result[7, "maxHealth"], [(10, 2500), (20, None), (30, 2750), (40, None)])
+
     @classmethod
     def setUpClass(cls):
         cls.records = json.loads(

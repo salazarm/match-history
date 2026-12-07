@@ -4,8 +4,10 @@ import { EliminationTimeline } from "../../components/EliminationTimeline";
 import { Portrait } from "../../components/Portrait";
 import { TimeWindow } from "../../components/TimeWindow";
 import type { MatchData } from "../../domain/model";
+import { CrowdControlStats } from "./CrowdControlStats";
 import { groups, type StatDefinition } from "./definitions";
 import { createStatsModel, type Statistic } from "./model";
+import { SkillshotStats } from "./SkillshotStats";
 import "./stats.css";
 
 const clock = (time: number) =>
@@ -96,6 +98,8 @@ export function Stats({ data }: { data: MatchData }) {
           >
             <option value="table">Table</option>
             <option value="compare">Compare players</option>
+            <option value="skillshots">Skillshots</option>
+            <option value="crowd-control">Crowd control</option>
           </select>
         </label>
         {view === "table" ? (
@@ -118,7 +122,7 @@ export function Stats({ data }: { data: MatchData }) {
               onChange={(event) => setSearch(event.target.value)}
             />
           </>
-        ) : (
+        ) : view === "compare" ? (
           <select
             aria-label="Comparison metric"
             value={metric}
@@ -134,7 +138,7 @@ export function Stats({ data }: { data: MatchData }) {
               </optgroup>
             ))}
           </select>
-        )}
+        ) : null}
       </div>
       <EliminationTimeline
         data={data}
@@ -160,7 +164,11 @@ export function Stats({ data }: { data: MatchData }) {
       <div className="as-source" role="note" aria-label="Selected statistic source">
         {source}
       </div>
-      {view === "table" ? (
+      {view === "crowd-control" ? (
+        <CrowdControlStats data={data} range={range} />
+      ) : view === "skillshots" ? (
+        <SkillshotStats data={data} range={range} />
+      ) : view === "table" ? (
         <div className="as-table-scroll">
           <table className="as-table" aria-label="Advanced match statistics">
             <thead>

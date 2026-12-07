@@ -85,11 +85,11 @@ def publish_match(path, document, *, replay_path=None):
         analysis.update(spikes=analyze_spikes(document), spikeRevision=SPIKE_REVISION)
     from augment_damage import analyze_augment_damage
 
-    analysis["augmentDamage"] = analyze_augment_damage(document)
     if replay_path is not None:
         from augment_trackers import attach_recorded_trackers
 
         attach_recorded_trackers(document, replay_path)
+    analysis["augmentDamage"] = analyze_augment_damage(document)
     document.pop("ui", None)
     if _write_json(path, document):
         from match_updates import published

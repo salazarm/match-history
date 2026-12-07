@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   Activity,
   type ErrorInfo,
@@ -121,20 +122,22 @@ function MatchPage({ id }: { id: string }) {
       range: { from, until: until ?? data.duration },
     });
   };
-  const analyze = async () => {
-    try {
-      await requestAnalysis(id);
-      useUiStore.getState().setProgress(id, {
-        status: "queued",
-        message: "Queued for analysis",
-        requestedAt: Date.now() / 1000,
-        elapsedSeconds: 0,
-      });
-    } catch (error) {
-      useUiStore
-        .getState()
-        .notify(error instanceof Error ? error.message : "Could not queue analysis");
-    }
+  const analyze = () => {
+    Effect.runFork(
+      requestAnalysis(id).pipe(
+        Effect.tap(() =>
+          Effect.sync(() =>
+            useUiStore.getState().setProgress(id, {
+              status: "queued",
+              message: "Queued for analysis",
+              requestedAt: Date.now() / 1000,
+              elapsedSeconds: 0,
+            }),
+          ),
+        ),
+        Effect.catch((error) => Effect.sync(() => useUiStore.getState().notify(error.message))),
+      ),
+    );
   };
   function selectTab(next: MatchTab) {
     useUiStore.getState().updateSession(id, { tab: next });

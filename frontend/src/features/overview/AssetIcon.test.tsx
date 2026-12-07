@@ -47,6 +47,260 @@ const fixture = () =>
     },
   });
 describe("loadout effect tooltips", () => {
+  it("shows Witchful Thinking AP at the selected level during verified ownership", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      nativeAttributes: {
+        schema: "league-native-attributes/v1",
+        revision: "one",
+        status: "partial",
+        observations: [],
+        provenance: {
+          source: "recorded-hero-replication",
+          build: "16.23.841.8428",
+          supported: true,
+        },
+      },
+      progression: {
+        events: [
+          { participantId: 1, time: 10, level: 3 },
+          { participantId: 1, time: 40, level: 11 },
+        ],
+      },
+      augmentTrackers: {
+        status: "available",
+        players: [],
+        provenance: {
+          augmentAcquisitions: [
+            { participantId: 1, augmentId: 1097, firstObservedAt: 20 },
+            { participantId: 1, augmentId: 317, firstObservedAt: 80 },
+          ],
+        },
+      },
+    });
+    const shown = (time: number, from?: number) =>
+      assetStatistics(data, "augments", 1097, 1, time, from).find(
+        (stat) => stat.label === "Estimated ability power granted",
+      )?.value;
+    expect(shown(19)).toBeUndefined();
+    expect(shown(20)).toBe("+27.06 AP");
+    expect(shown(50, 45)).toBe("+55.29 AP");
+    expect(shown(80)).toBeUndefined();
+  });
+  it("excludes the mixed Stormsurge acquisition interval and stops counting at replacement", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentTrackers: {
+        status: "available",
+        provenance: {
+          augmentAcquisitions: [
+            { participantId: 1, augmentId: 3150, firstObservedAt: 20 },
+            { participantId: 1, augmentId: 12317, firstObservedAt: 80 },
+          ],
+        },
+      },
+      itemTrackers: {
+        status: "available",
+        players: [
+          {
+            participantId: 1,
+            items: [
+              {
+                itemId: 4646,
+                status: "available",
+                metrics: [
+                  {
+                    label: "Damage to Champions",
+                    kind: "damage-dealt",
+                    scope: "champions",
+                    unit: "damage",
+                    value: 600,
+                    history: [
+                      {
+                        start: 10,
+                        samples: [
+                          { time: 15, value: 80 },
+                          { time: 30, value: 100 },
+                          { time: 35, value: 125 },
+                        ],
+                      },
+                      {
+                        start: 40,
+                        samples: [
+                          { time: 50, value: 200 },
+                          { time: 60, value: 300 },
+                          { time: 81, value: 500 },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const label = "Recorded upgraded Stormsurge damage";
+    expect(assetStatistics(data, "augments", 3150, 1, 90)).toContainEqual(
+      expect.objectContaining({
+        label,
+        value: "325",
+        detail: expect.stringContaining("Partial coverage"),
+      }),
+    );
+    expect(assetStatistics(data, "augments", 3150, 1, 90, 50)).toContainEqual(
+      expect.objectContaining({ label, value: "100" }),
+    );
+  });
+
+  it("uses counter deltas and timed hits in a range while preserving endpoint stats", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      events: [
+        [18, 1, 2, 10],
+        [20, 1, 2, 20],
+        [50, 1, 2, 30],
+        [55, 1, 2, 40],
+      ],
+      itemTrackers: {
+        status: "available",
+        players: [
+          {
+            participantId: 1,
+            items: [
+              {
+                itemId: 6653,
+                status: "available",
+                metrics: [
+                  {
+                    label: "Burn damage",
+                    value: 120,
+                    unit: "damage",
+                    kind: "damage-dealt",
+                    history: [
+                      {
+                        start: 10,
+                        samples: [
+                          { time: 20, value: 30 },
+                          { time: 28, value: 50 },
+                        ],
+                      },
+                      {
+                        start: 35,
+                        samples: [
+                          { time: 50, value: 60 },
+                          { time: 80, value: 70 },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    label: "Ability haste",
+                    value: 8,
+                    unit: "number",
+                    kind: "stat",
+                    history: [
+                      {
+                        start: 10,
+                        samples: [
+                          { time: 20, value: 3 },
+                          { time: 50, value: 5 },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      augmentDamage: {
+        eventAttributions: [2098, 1225].flatMap((augmentId) =>
+          [0, 1, 2, 3].map((eventIndex) => ({ eventIndex, augmentId })),
+        ),
+        players: [
+          {
+            participantId: 1,
+            augments: [
+              { augmentId: 2098, damage: 100 },
+              { augmentId: 1225, damage: 100, instances: 4 },
+            ],
+          },
+        ],
+      },
+    });
+    expect(assetStatistics(data, "items", 6653, 1, 50)).toMatchObject([
+      { label: "Burn damage", value: "110" },
+      { label: "Ability haste", value: "5" },
+    ]);
+    const [damage, haste] = assetStatistics(data, "items", 6653, 1, 50, 20);
+    expect(damage).toMatchObject({ label: "Burn damage", value: "80" });
+    expect(damage?.detail).toContain("Selected range 0:20–0:50");
+    expect(haste).toMatchObject({ label: "Ability haste", value: "5" });
+    expect(haste?.detail).not.toContain("Selected range");
+    expect(assetStatistics(data, "augments", 2098, 1, 50)[0]?.value).toBe("60");
+    expect(assetStatistics(data, "augments", 2098, 1, 50, 20)[0]?.value).toBe("30");
+    expect(assetStatistics(data, "augments", 1225, 1, 50)).toContainEqual(
+      expect.objectContaining({ label: "Identified effect instances", value: "3" }),
+    );
+    expect(assetStatistics(data, "augments", 1225, 1, 50, 20)).toContainEqual(
+      expect.objectContaining({ label: "Identified effect instances", value: "1" }),
+    );
+  });
+
+  it("names Pandora's recorded grants at the selected time", () => {
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentTrackers: {
+        status: "available",
+        provenance: {
+          pandoraGrants: [
+            { participantId: 1, pandoraId: 12317, augmentId: 2141, firstObservedAt: 45 },
+            { participantId: 1, pandoraId: 12317, augmentId: 2099, firstObservedAt: 60 },
+            { participantId: 2, pandoraId: 12317, augmentId: 17, firstObservedAt: 45 },
+          ],
+        },
+      },
+    });
+    const catalog = CatalogSchema.parse({
+      items: {},
+      spells: {},
+      runes: {},
+      augments: {
+        "12317": { name: "Pandora's Box" },
+        "2141": {
+          name: "Ultra Hydra",
+          icon: "/assets/loadouts/augments-2141.png",
+          description: "Hydra details",
+        },
+        "2099": { name: "Rite of Ascension" },
+      },
+    });
+    render(
+      <AssetIcon
+        kind="augments"
+        id={12317}
+        participantId={1}
+        time={50}
+        data={data}
+        catalog={catalog}
+      />,
+    );
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Pandora's Box" }));
+    const tooltip = screen.getByRole("dialog", { name: "Pandora's Box" });
+    expect(tooltip.textContent).toContain("Ultra Hydra");
+    expect(tooltip.textContent).not.toContain("Rite of Ascension");
+    expect(tooltip.textContent).not.toContain("Augment 17");
+    const reward = screen.getByRole("button", { name: "Ultra Hydra" });
+    expect(reward.querySelector(".mo-augment-icon img")?.getAttribute("src")).toBe(
+      "/assets/loadouts/augments-2141.png",
+    );
+    fireEvent.mouseEnter(tooltip);
+    fireEvent.mouseEnter(reward);
+    expect(screen.getByRole("tooltip").textContent).toContain("Hydra details");
+  });
   it("renders the native quest counter with its actual source rather than an inferred effect total", () => {
     const data = MatchDataSchema.parse({
       ...fixture(),
@@ -195,7 +449,18 @@ describe("loadout effect tooltips", () => {
         players: [
           {
             participantId: 1,
-            augments: [{ augmentId: 5, damage: 200, instances: 3, metric: "associated" }],
+            augments: [
+              {
+                augmentId: 5,
+                damage: 200,
+                instances: 3,
+                metric: "associated",
+                championsHit: 2,
+                firstHitAt: 67,
+                lastHitAt: 85,
+                largestHit: 100,
+              },
+            ],
           },
         ],
       },
@@ -203,6 +468,7 @@ describe("loadout effect tooltips", () => {
     expect(assetStatistics(data, "augments", 5, 1).map((item) => item.label)).toEqual([
       "Healing",
       "Associated effect damage",
+      "Identified effect instances",
     ]);
     const augment = data.augmentTrackers?.players[0]?.augments[0];
     if (!augment) throw Error("fixture");
@@ -210,7 +476,12 @@ describe("loadout effect tooltips", () => {
     expect(assetStatistics(data, "augments", 5, 1).map((item) => item.label)).toEqual([
       "Healing",
       "Damage dealt",
+      "Identified effect instances",
     ]);
+    expect(assetStatistics(data, "augments", 5, 1).at(-1)).toMatchObject({
+      value: "3",
+      detail: "Largest hit 100 · 1:07–1:25",
+    });
   });
   it("shows per-hit damage alongside the cumulative effect total until a recorded total exists", () => {
     const data = MatchDataSchema.parse({
@@ -249,6 +520,7 @@ describe("loadout effect tooltips", () => {
     expect(assetStatistics(data, "augments", 5, 1).map((item) => item.label)).toEqual([
       "Additional True Damage per Hit",
       "Associated effect damage",
+      "Identified effect instances",
     ]);
     const augment = data.augmentTrackers?.players[0]?.augments[0];
     if (!augment) throw Error("fixture");
@@ -261,6 +533,7 @@ describe("loadout effect tooltips", () => {
     expect(assetStatistics(data, "augments", 5, 1).map((item) => item.label)).toEqual([
       "Additional True Damage per Hit",
       "Damage Dealt",
+      "Identified effect instances",
     ]);
     const total = augment.metrics.find((metric) => metric.kind === "damage-dealt");
     if (!total) throw Error("fixture");
@@ -268,6 +541,7 @@ describe("loadout effect tooltips", () => {
     expect(assetStatistics(data, "augments", 5, 1).map((item) => item.label)).toEqual([
       "Additional True Damage per Hit",
       "Damage Dealt",
+      "Identified effect instances",
     ]);
   });
   it("labels counters retained from an earlier augment lifetime with their original timestamp", () => {

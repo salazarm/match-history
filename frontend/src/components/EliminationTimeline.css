@@ -3,7 +3,9 @@
   padding: 0;
   min-inline-size: 0;
   position: relative;
-  min-height: 60px;
+  display: grid;
+  gap: 2px;
+  padding-block: 4px 5px;
   background: #c8aa6e07;
   border-bottom: 1px solid #785a28;
   margin: 12px 0;
@@ -12,34 +14,51 @@
 .elimination-track-label {
   font-size: 11px;
 }
+.elimination-lane,
+.elimination-unassigned {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.elimination-lane {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  font-size: 11px;
+}
 .elimination-track-markers {
   position: relative;
-  height: 35px;
+  height: 32px;
   margin: 0 15px;
+  background: linear-gradient(#b7c7d524, #b7c7d524) center / 100% 1px no-repeat;
 }
-.elimination-track .elimination-track-markers > button {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0;
-  background: #c8aa6e;
-  border: 0;
-  border-radius: 50%;
+.elimination-unassigned {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
 }
-
+.elimination-unassigned button {
+  padding: 2px 5px;
+  border: 1px solid #785a28;
+  background: none;
+  color: inherit;
+}
 .elimination-track-dialog {
-  position: absolute;
-  bottom: 100%;
-  right: 0;
-  z-index: 100;
+  position: fixed;
+  z-index: 9000;
   background: #010d16;
   border: 1px solid #c8aa6e;
   box-shadow: 0 8px 30px #0008;
   padding: 12px;
-  max-width: min(700px, 85vw);
+  width: max-content;
+  max-width: min(700px, calc(100vw - 24px));
+  overflow: auto;
   color: #f0e6d2;
 }
-.elimination-track .elimination-track-dialog > button {
+.elimination-track-dialog > button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,7 +75,32 @@
   flex-basis: 100%;
   color: #a09b8c;
 }
+.elimination-dialog-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.elimination-dialog-player,
+.elimination-dialog-damage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.elimination-dialog-player .portrait {
+  flex: none;
+  border: 1px solid currentColor;
+}
 
+.elimination-track .elimination-track-markers > button {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: #c8aa6e;
+  border: 0;
+  border-radius: 50%;
+}
 .elimination-track .elimination-track-markers > button:is(:hover, :focus-visible) {
   outline: 2px solid #f0e6d2;
   outline-offset: 3px;

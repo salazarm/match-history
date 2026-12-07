@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUiStore } from "../../app/store";
 import { MatchDataSchema } from "../../domain/model";
@@ -97,12 +97,16 @@ describe("graph interactions", () => {
       expect(path.getAttribute("stroke-width")).toBe("1.7");
       expect(path.getAttribute("stroke-dasharray")).toBeNull();
     }
-    fireEvent.click(screen.getByRole("checkbox", { name: "Blue team" }));
+    const blue = screen.getByRole("checkbox", { name: "Blue team" });
+    expect(blue.closest("h3")).toBe(screen.getByRole("heading", { name: "Blue team" }));
+    fireEvent.click(blue);
     expect(paths()).toHaveLength(1);
     expect(useUiStore.getState().sessions[data.matchId]?.enabled).toEqual([2]);
+    fireEvent.click(blue);
+    expect(paths()).toHaveLength(2);
   });
   it("inspects and pins from the keyboard and dismisses with Escape", () => {
-    render(<Graphs data={data} />);
+    const { container } = render(<Graphs data={data} />);
     const plot = screen.getByRole("slider", { name: "Match statistics over time" });
     fireEvent.focus(plot);
     fireEvent.keyDown(plot, { key: "ArrowRight", shiftKey: true });
@@ -110,7 +114,39 @@ describe("graph interactions", () => {
     fireEvent.keyDown(plot, { key: "Enter" });
     fireEvent.pointerLeave(plot);
     expect(screen.getByRole("complementary", { name: "Graph inspection" })).toBeTruthy();
+    expect(container.querySelector(".graph-guide")?.getAttribute("x1")).toBe("289");
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "Graph inspection" })).toBeNull();
+    expect(container.querySelector(".graph-guide")).toBeNull();
+  });
+  it("pins the guide with left-click and resumes hovering with right-click", async () => {
+    const { container } = render(<Graphs data={data} />);
+    const plot = screen.getByRole("slider", { name: "Match statistics over time" });
+    vi.spyOn(plot, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 0, 1200, 530));
+
+    fireEvent.click(plot, { clientX: 409 });
+    expect(container.querySelector(".graph-guide")?.getAttribute("x1")).toBe("289");
+    fireEvent.pointerLeave(plot);
+    expect(container.querySelector(".graph-guide")?.getAttribute("x1")).toBe("289");
+    expect(container.querySelector(".graph-guide")?.getAttribute("stroke-dasharray")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unpin graph inspection" })).toBeTruthy();
+    expect(screen.getByText(/Right-click the graph or press Esc to unpin/)).toBeTruthy();
+
+    fireEvent.contextMenu(plot, { clientX: 409, button: 2 });
+    expect(screen.queryByText(/Right-click the graph or press Esc to unpin/)).toBeNull();
+    fireEvent.pointerMove(plot, { clientX: 640 });
+    await waitFor(() => {
+      const readout = screen.getByRole("complementary", { name: "Graph inspection" });
+      expect(readout.textContent).toContain("1:00");
+      expect(within(readout).queryByRole("button")).toBeNull();
+      const guide = container.querySelector(".graph-guide");
+      expect(guide?.getAttribute("x1")).toBe("520");
+      expect(guide?.getAttribute("x2")).toBe("520");
+      expect(guide?.getAttribute("stroke-dasharray")).toBe("4 3");
+    });
+
+    fireEvent.pointerLeave(plot);
+    expect(container.querySelector(".graph-guide")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Graph inspection" })).toBeNull();
   });
   it("accepts mouse clicks and cancels pending pointer work when unmounted", () => {

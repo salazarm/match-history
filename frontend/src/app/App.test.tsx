@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -134,7 +135,7 @@ beforeEach(() => {
     CatalogSchema.parse({ items: {}, spells: {}, augments: {}, runes: {} }),
   );
   vi.mocked(getAdvancedStats).mockResolvedValue(stats);
-  vi.mocked(requestPositions).mockResolvedValue({ events: data.eliminations });
+  vi.mocked(requestPositions).mockReturnValue(Effect.succeed({ events: data.eliminations }));
   vi.mocked(streamEvents).mockImplementation(
     (_path, _schema, _receive, signal) =>
       new Promise<void>((resolve) => {

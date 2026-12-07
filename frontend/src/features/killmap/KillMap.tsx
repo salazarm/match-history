@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { useEffect, useState } from "react";
 import { requestPositions } from "../../api/client";
 import { EliminationTimeline } from "../../components/EliminationTimeline";
@@ -31,15 +32,18 @@ export function KillMap({ data }: { data: MatchData }) {
     const controller = new AbortController();
     setBusy(true);
     setError("");
-    requestPositions(data.matchId, controller.signal)
-      .then((result) => setExtra(result.events))
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          setError(error instanceof Error ? error.message : "Locations could not be loaded.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
+    Effect.runFork(
+      requestPositions(data.matchId).pipe(
+        Effect.tap((result) => Effect.sync(() => setExtra(result.events))),
+        Effect.catch((error) => Effect.sync(() => setError(error.message))),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (!controller.signal.aborted) setBusy(false);
+          }),
+        ),
+      ),
+      { signal: controller.signal },
+    );
     return () => controller.abort();
   }, [data.matchId, data.positionSource, retry]);
   const events = extra || data.eliminations,

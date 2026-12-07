@@ -1,4 +1,5 @@
-.mo-view-switch {
+.mo-view-switch,
+.actions-switch {
   display: inline-flex;
   align-items: center;
   border: 1px solid #51452e;
@@ -8,6 +9,7 @@
   margin: 0 0 14px;
   border-radius: 4px;
 }
+.actions-switch button,
 .mo .mo-view-switch button {
   padding: 7px 16px;
   border: 0;
@@ -15,8 +17,10 @@
   color: #a09b8c;
   border-radius: 2px;
   font-size: 12px;
+  cursor: pointer;
 }
-.mo-view-switch button[aria-selected="true"] {
+.mo-view-switch button[aria-selected="true"],
+.actions-switch button[aria-pressed="true"] {
   color: #f0e6d2;
   background: #c8aa6e20;
   box-shadow: inset 0 -2px #c8aa6e;

@@ -44,17 +44,70 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
     def add(self, hash=239445684, slot=19):
         return {"hash": hash, "source": self.entity, "slot": slot}
 
-    def value(self, number, slot=19):
+    def value(self, number, slot=19, index=1):
         return {
             "owner": self.entity,
             "mode": 1,
             "slot": slot,
             "hideMask": 0,
-            "values": [[1, number]],
+            "values": [[index, number]],
         }
 
     def metric(self, result):
         return result["players"][0]["augments"][0]["metrics"][0]
+
+    def test_records_pandoras_prismatic_grants_missing_from_final_slots(self):
+        result = self.extract(
+            [
+                (286.36, 631, self.add(79738904), 1),
+                (286.96, 631, self.add(28577841, 20), 1),
+                (286.96, 631, self.add(218383262, 21), 1),
+                (287, 817, self.value(12, 21, index=0), 1),
+                (300, 631, self.add(239445684, 22), 1),
+            ],
+            selected=(12317, 1048),
+        )
+
+        self.assertEqual(
+            result["provenance"]["pandoraGrants"],
+            [
+                {
+                    "participantId": 1,
+                    "pandoraId": 12317,
+                    "augmentId": augment_id,
+                    "firstObservedAt": 286.96,
+                }
+                for augment_id in (2141, 2099)
+            ],
+        )
+        granted_tracker = next(
+            row for row in result["players"][0]["augments"] if row["augmentId"] == 2099
+        )
+        self.assertEqual(
+            [
+                (metric["label"], metric["value"])
+                for metric in granted_tracker["metrics"]
+                if metric["value"] is not None
+            ],
+            [("Healing", 12)],
+        )
+
+    def test_records_the_original_augment_only_for_a_same_slot_replacement(self):
+        echo = trackers.ECHO_CAST_REPLAY_HASH
+        result = self.extract(
+            [
+                (38.65, 631, self.add(echo, 18), 1),
+                (286.36, 631, self.add(79738904, 87), 1),
+                (286.96, 631, self.add(28577841, 88), 1),
+                (286.96, 631, self.add(218383262, 18), 1),
+                (286.96, 838, self.add(echo, 18), 1),
+            ],
+            selected=(12317, 2062),
+        )
+        self.assertEqual(
+            result["provenance"]["augmentReplacements"],
+            [{"participantId": 1, "augmentId": 2062, "replacementAugmentId": 2099, "time": 286.96}],
+        )
 
     def test_native_attribute_failure_preserves_buff_counter(self):
         with patch.object(
@@ -63,6 +116,38 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
             result = self.extract([(10, 631, self.add(), 1), (11, 817, self.value(100), 1)])
         self.assertEqual(self.metric(result)["value"], 100)
         self.assertEqual(result["nativeAttributes"]["status"], "unavailable")
+
+    def test_transmute_ties_grant_to_the_same_tick_and_rejects_ambiguous_results(self):
+        def root(augment_id):
+            return trackers.METADATA["augments"][str(augment_id)]["rootSpellHash"]
+
+        sequence = [
+            (40, 631, self.add(root(2032), 19), 1),
+            (40, 631, self.add(root(1237), 20), 1),
+            (41, 631, self.add(root(1129), 21), 1),
+        ]
+        result = self.extract(sequence, selected=(1237,))
+        self.assertEqual(
+            result["provenance"]["transmuteGrants"],
+            [
+                {
+                    "participantId": 1,
+                    "grantingAugmentId": 1237,
+                    "augmentId": 2032,
+                    "firstObservedAt": 40,
+                }
+            ],
+        )
+        sequence[2] = (40, 631, self.add(root(1129), 21), 1)
+        ambiguous = self.extract(sequence, selected=(1237,))
+        self.assertEqual(ambiguous["provenance"]["transmuteGrants"], [])
+
+        chaos = [(40, 631, self.add(root(1243), 20), 1), sequence[0], sequence[2]]
+        rewards = self.extract(chaos, selected=(1243,))["provenance"]["transmuteGrants"]
+        self.assertEqual([grant["augmentId"] for grant in rewards], [1129, 2032])
+        chaos.append(sequence[1])
+        nested = self.extract(chaos, selected=(1243, 1237))
+        self.assertEqual(nested["provenance"]["transmuteGrants"], [])
 
     def test_quest_progress_has_real_source_and_owner_binding(self):
         from replay_quests import PROFILE

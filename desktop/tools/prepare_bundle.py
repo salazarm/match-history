@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEST = ROOT / "desktop/build/backend"
 PYTHON_VERSION = "3.14.10"
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
-MODULES = "match_updates advanced_stats adapters augment_damage augment_stat_bonuses augment_trackers backfill_augment_trackers replay_augment_trackers replay_quests replay_attributes backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition replay_playback runtime_paths server skin_art spikes".split()
+MODULES = "match_updates advanced_stats adapters augment_damage augment_stat_bonuses augment_trackers backfill_augment_trackers replay_augment_trackers replay_quests replay_attributes backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition replay_auto_attacks replay_boom_bass replay_casts replay_cooldowns replay_item_trackers replay_items replay_playback runtime_paths server skin_art spikes".split()
 
 
 def prepare_portraits():
@@ -73,9 +73,12 @@ def public_files():
             "augment-damage-effects-16.23.json",
             "augment-tracker-metadata-16.23.json",
             "replay-augment-trackers-16.23.json",
+            "replay-item-trackers-16.23.json",
+            "item-tracker-metadata-16.23.json",
             "replay-appearance-16.23.json",
             "replay-attributes-16.23.json",
             "replay-quests-16.23.json",
+            "replay-cooldowns-16.23.json",
             "BeaufortforLOL-Bold.woff",
             "Spiegel-Regular.woff",
             "back-arrow.svg",
@@ -164,6 +167,11 @@ def verify_static_assets(files):
         for entry in catalog[kind].values():
             if entry["icon"].lstrip("/") not in included:
                 raise ValueError("Unbundled loadout icon: " + entry["icon"])
+    abilities = json.loads((ROOT / "assets/champion-abilities.json").read_bytes())
+    for champion in abilities.values():
+        for ability in champion:
+            if ability["icon"].lstrip("/") not in included:
+                raise ValueError("Unbundled ability icon: " + ability["icon"])
 
 
 def verify_runtime_imports(destination):
@@ -189,7 +197,7 @@ def audit(event, args):
         if isinstance(path, (str, bytes)) and not (inside(path, root) or inside(path, system)):
             raise RuntimeError("Bundled startup attempted to read outside the runtime")
 sys.addaudithook(audit)
-names = ("server", "replay_augment_trackers", "replay_attributes", "replay_quests", "augment_stat_bonuses", "replay_playback")
+names = ("server", "replay_item_trackers", "replay_augment_trackers", "replay_attributes", "replay_quests", "augment_stat_bonuses", "replay_playback")
 for name in names:
     module = importlib.import_module(name)
     if not inside(module.__file__, root):

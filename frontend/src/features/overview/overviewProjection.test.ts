@@ -14,7 +14,7 @@ describe("overview projection", () => {
     expect(moment.data.players[1]?.assists).toBe(1);
     expect(detail?.items).toEqual([100]);
     expect(detail?.augments).toEqual([300]);
-    expect(detail?.spells).toEqual([]);
+    expect(detail?.spells).toEqual([4, 32]);
     expect(detail?.values).toMatchObject({
       goldEarned: 500,
       level: 3,

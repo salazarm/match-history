@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Effect, Exit, Semaphore } from "effect";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useShallow } from "zustand/react/shallow";
@@ -50,14 +51,15 @@ function AnalyzeButton({ matchId }: { matchId: string }) {
     <button
       type="button"
       disabled={busy}
-      onClick={async () => {
+      onClick={() => {
         setPending(true);
-        await requestAnalysis(matchId)
-          .then(() => notify("Download and analysis queued"))
-          .catch((error: unknown) =>
-            notify(error instanceof Error ? error.message : "Could not queue analysis"),
-          )
-          .finally(() => setPending(false));
+        Effect.runFork(
+          requestAnalysis(matchId).pipe(
+            Effect.tap(() => Effect.sync(() => notify("Download and analysis queued"))),
+            Effect.catch((error) => Effect.sync(() => notify(error.message))),
+            Effect.ensuring(Effect.sync(() => setPending(false))),
+          ),
+        );
       }}
     >
       {busy ? "Processing…" : "Download & analyze"}
@@ -181,8 +183,7 @@ export function History() {
     search = useRef<HTMLInputElement>(null),
     scrollFrame = useRef(0),
     warmed = useRef(new Set<string>()),
-    activeWarms = useRef(0),
-    waitingWarms = useRef<Array<() => void>>([]);
+    [warmPermits] = useState(() => Semaphore.makeUnsafe(2));
   const filtered = useMemo(
     () =>
       filterHistory(query.data?.matches || [], {
@@ -197,52 +198,58 @@ export function History() {
     page = Math.min(view.page, pageCount - 1),
     rows = useMemo(() => filtered.slice(page * 15, page * 15 + 15), [filtered, page]);
   const warm = useCallback(
-    async (id: string) => {
-      if (warmed.current.has(id)) return;
-      warmed.current.add(id);
-      if (activeWarms.current >= 2)
-        await new Promise<void>((resolve) => waitingWarms.current.push(resolve));
-      else activeWarms.current++;
-      await client
-        .prefetchQuery({
-          queryKey: matchKey(id),
-          queryFn: () => getMatch(id),
-          staleTime: Infinity,
-        })
-        .then(async () => {
-          const data = client.getQueryData<MatchData>(matchKey(id));
-          if (data && catalog.data) await warmMatch(data, catalog.data);
-          else warmed.current.delete(id);
-        })
-        .catch(() => {
-          warmed.current.delete(id);
-        })
-        .finally(() => {
-          const next = waitingWarms.current.shift();
-          if (next) next();
-          else activeWarms.current--;
-        });
+    (id: string) =>
+      warmPermits.withPermits(1)(
+        Effect.uninterruptible(
+          Effect.suspend(() => {
+            if (warmed.current.has(id)) return Effect.void;
+            warmed.current.add(id);
+            return Effect.tryPromise(() =>
+              client.prefetchQuery({
+                queryKey: matchKey(id),
+                queryFn: ({ signal }) => getMatch(id, signal),
+                staleTime: Infinity,
+              }),
+            ).pipe(
+              Effect.flatMap(() => {
+                const data = client.getQueryData<MatchData>(matchKey(id));
+                if (data && catalog.data) return warmMatch(data, catalog.data);
+                return Effect.sync(() => {
+                  warmed.current.delete(id);
+                });
+              }),
+              Effect.onExit((exit) =>
+                Effect.sync(() => {
+                  if (Exit.isFailure(exit)) warmed.current.delete(id);
+                }),
+              ),
+              Effect.ignore,
+            );
+          }),
+        ),
+      ),
+    [client, catalog.data, warmPermits],
+  );
+  const warmRow = useCallback(
+    (id: string) => {
+      Effect.runFork(warm(id));
     },
-    [client, catalog.data],
+    [warm],
   );
   useEffect(() => {
-    let cancelled = false,
-      next = 0;
-    const timer = setTimeout(() => {
-      async function worker() {
-        while (!cancelled && next < rows.length) {
-          const row = rows[next];
-          next += 1;
-          if (row) await warm(row.matchId);
-        }
-      }
-      void worker();
-      void worker();
-    }, 150);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    const controller = new AbortController();
+    Effect.runFork(
+      Effect.sleep("150 millis").pipe(
+        Effect.andThen(
+          Effect.forEach(rows, (row) => warm(row.matchId), {
+            concurrency: 2,
+            discard: true,
+          }),
+        ),
+      ),
+      { signal: controller.signal },
+    );
+    return () => controller.abort();
   }, [rows, warm]);
   const loaded = !!query.data;
   useLayoutEffect(() => {
@@ -278,27 +285,32 @@ export function History() {
     update({ page: next, scroll: 0 });
     if (list.current) list.current.scrollTop = 0;
   };
-  async function refresh() {
+  function refresh() {
     if (syncing) return;
     setSyncing(true);
-    await syncHistory()
-      .then(async (result) => {
-        await query.refetch();
-        const added = result.addedIds?.length || 0,
-          changed = result.changedIds?.length || 0;
-        const message =
-          added || changed
-            ? `History updated · ${added} new ${added === 1 ? "game" : "games"} · ${changed} refreshed`
-            : "Checked League · no new games or summary changes";
+    const showFeedback = (message: string) =>
+      Effect.sync(() => {
         setFeedback(message);
         notify(message);
-      })
-      .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : "History could not be refreshed";
-        setFeedback(message);
-        notify(message);
-      })
-      .finally(() => setSyncing(false));
+      });
+    Effect.runFork(
+      syncHistory().pipe(
+        Effect.flatMap((result) =>
+          Effect.tryPromise(() => query.refetch()).pipe(Effect.as(result)),
+        ),
+        Effect.flatMap((result) => {
+          const added = result.addedIds?.length || 0;
+          const changed = result.changedIds?.length || 0;
+          return showFeedback(
+            added || changed
+              ? `History updated · ${added} new ${added === 1 ? "game" : "games"} · ${changed} refreshed`
+              : "Checked League · no new games or summary changes",
+          );
+        }),
+        Effect.catch((error) => showFeedback(error.message)),
+        Effect.ensuring(Effect.sync(() => setSyncing(false))),
+      ),
+    );
   }
   const modes = [
     ...new Set(
@@ -424,7 +436,7 @@ export function History() {
               : "No games saved yet. Refresh after a match to check League."}
           </p>
         ) : (
-          rows.map((row) => <IndividualRow key={row.matchId} row={row} onWarm={warm} />)
+          rows.map((row) => <IndividualRow key={row.matchId} row={row} onWarm={warmRow} />)
         )}
       </div>
     </section>

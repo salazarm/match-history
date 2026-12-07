@@ -1,5 +1,5 @@
 import { EliminationTimeline } from "../../components/EliminationTimeline";
-import { TimeWindow } from "../../components/TimeWindow";
+import { clampWindow, TimeWindow } from "../../components/TimeWindow";
 import { clock } from "../../domain/format";
 import type { MatchData, TimeRange } from "../../domain/model";
 import "./overviewTimeline.css";
@@ -8,12 +8,16 @@ export function OverviewTimeline({
   data,
   value,
   onChange,
+  range,
+  onRangeChange,
 }: {
   data: MatchData;
-  value: TimeRange;
-  onChange: (value: TimeRange) => void;
+  value: number;
+  onChange: (value: number) => void;
+  range?: TimeRange;
+  onRangeChange?: (value: TimeRange | undefined) => void;
 }) {
-  const final = value.until >= data.duration;
+  const final = value >= data.duration;
   if (!data.analysisReady)
     return (
       <section className="overview-timeline" aria-label="Overview match timeline">
@@ -25,31 +29,67 @@ export function OverviewTimeline({
   return (
     <section className="overview-timeline" aria-label="Overview match timeline">
       <div className="overview-timeline-heading">
-        <strong>{final ? "Final" : clock(value.until)}</strong>
-        <span>{final ? "Match results" : "Snapshot at the end of the selected window"}</span>
-        <button
-          type="button"
-          disabled={final}
-          onClick={() => onChange({ from: 0, until: data.duration })}
-        >
+        <strong>
+          {range ? `${clock(range.from)}–${clock(range.until)}` : final ? "Final" : clock(value)}
+        </strong>
+        <span>
+          {range
+            ? `Match state at ${clock(range.until)} · Item and augment totals for selected range`
+            : final
+              ? "Match results"
+              : "Match state at the selected time"}
+        </span>
+        {onRangeChange && (
+          <button
+            type="button"
+            aria-pressed={!!range}
+            onClick={() =>
+              onRangeChange(
+                range
+                  ? undefined
+                  : clampWindow(
+                      { from: 0, until: value > 0 ? value : data.duration },
+                      data.duration,
+                    ),
+              )
+            }
+          >
+            Range
+          </button>
+        )}
+        <button type="button" disabled={!!range || final} onClick={() => onChange(data.duration)}>
           Final
         </button>
       </div>
-      <TimeWindow
-        duration={data.duration}
-        value={value}
-        onChange={onChange}
-        label="Overview time window"
-      />
+      {range && onRangeChange ? (
+        <TimeWindow
+          duration={data.duration}
+          value={range}
+          onChange={onRangeChange}
+          label="Overview range"
+        />
+      ) : (
+        <input
+          className="overview-time-slider"
+          type="range"
+          min={0}
+          max={data.duration}
+          step="any"
+          value={value}
+          onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+          aria-label="Overview time"
+          aria-valuetext={final ? `Final, ${clock(data.duration)}` : clock(value)}
+        />
+      )}
       <EliminationTimeline
         data={data}
-        onSelect={(event) => onChange({ from: Math.max(0, event.time - 30), until: event.time })}
+        onSelect={range ? undefined : (event) => onChange(event.time)}
       />
-      {!final && (
+      {!range && !final && (
         <p className="overview-timeline-evidence">
-          Damage and KDA through {clock(value.until)} · attributes use their latest recorded
-          observation. Items are reconstructed from the build log and may be incomplete; augments
-          appear only after their first recorded observation.
+          Damage and KDA through {clock(value)} · attributes use their latest recorded observation.
+          Items are reconstructed from the build log and may be incomplete; augments appear only
+          after their first recorded observation.
         </p>
       )}
     </section>

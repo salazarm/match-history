@@ -37,6 +37,20 @@ class DamageValidationTests(unittest.TestCase):
         e[0]["amount"] = 50
         self.assertEqual(validate_damage_events(d, e)["status"], "failed")
 
+    def test_same_timestamp_rounding_requires_matching_timeline(self):
+        d, e = self.fixture()
+        d["summary"]["participants"][0]["championDamage"] = 8388609
+        e[1]["amount"] = 8388608 - 40
+        e.extend([{**e[1], "amount": 0.3}, {**e[1], "amount": 0.3}])
+        result = validate_damage_events(d, e)
+        self.assertEqual(result["status"], "passed")
+        self.assertTrue(result["participants"][0]["withinTimestampOrder"])
+        d["damage"]["samples"][0]["cumulativeDamage"] = 80
+        self.assertEqual(validate_damage_events(d, e)["status"], "failed")
+        d["damage"]["samples"][0]["cumulativeDamage"] = 40
+        e[2]["time"] += 0.01
+        self.assertEqual(validate_damage_events(d, e)["status"], "failed")
+
     def test_recorded_self_damage_is_preserved(self):
         d, e = self.fixture()
         e[0]["target"] = 1

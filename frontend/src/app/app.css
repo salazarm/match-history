@@ -231,6 +231,9 @@ small {
   padding: 24px 0;
   outline: none;
 }
+.match-content[aria-labelledby="tab-stats"] {
+  padding-top: 0;
+}
 .feature-page {
   animation: feature-enter 0.17s ease-out;
 }
@@ -444,12 +447,6 @@ small {
   font-size: 11px;
   white-space: nowrap;
 }
-.app-match-quality {
-  color: #819698;
-  font-size: 10px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 .app-header-pending {
   color: #71868b;
 }
@@ -462,9 +459,6 @@ small {
   }
   .app-match-date {
     font-size: 11px;
-  }
-  .app-match-quality {
-    font-size: 9px;
   }
 }
 .app-play-replay {

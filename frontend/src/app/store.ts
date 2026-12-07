@@ -28,12 +28,14 @@ type Toast = { id: number; message: string };
 type State = {
   sessions: Record<string, MatchView>;
   history: HistoryView;
+  spikeTimelines: { casts: boolean; hits: boolean };
   progress: Record<string, Progress | null>;
   toasts: Toast[];
   ensureSession: (id: string, duration: number, players: number[]) => void;
   updateSession: (id: string, change: Partial<MatchView>) => void;
   resetSession: (id: string) => void;
   updateHistory: (change: Partial<HistoryView>) => void;
+  setSpikeTimeline: (timeline: "casts" | "hits", visible: boolean) => void;
   setProgress: (id: string, value: Progress | null) => void;
   notify: (message: string) => void;
   dismiss: (id: number) => void;
@@ -52,6 +54,7 @@ export const useUiStore = create<State>()(
         filtersOpen: false,
       },
       progress: {},
+      spikeTimelines: { casts: false, hits: true },
       toasts: [],
       ensureSession: (id, duration, players) => {
         if (get().sessions[id]) return;
@@ -86,6 +89,8 @@ export const useUiStore = create<State>()(
           return { sessions };
         }),
       updateHistory: (change) => set((state) => ({ history: { ...state.history, ...change } })),
+      setSpikeTimeline: (timeline, visible) =>
+        set((state) => ({ spikeTimelines: { ...state.spikeTimelines, [timeline]: visible } })),
       setProgress: (id, value) => {
         if (JSON.stringify(get().progress[id]) === JSON.stringify(value)) return;
         set((state) => ({ progress: { ...state.progress, [id]: value } }));
@@ -102,7 +107,11 @@ export const useUiStore = create<State>()(
     {
       name: "match-history-view-v2",
       storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({ sessions: state.sessions, history: state.history }),
+      partialize: (state) => ({
+        sessions: state.sessions,
+        history: state.history,
+        spikeTimelines: state.spikeTimelines,
+      }),
     },
   ),
 );

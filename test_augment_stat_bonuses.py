@@ -9,6 +9,37 @@ from augment_stat_bonuses import analyze_stat_bonuses
 
 
 class StatBonusTests(unittest.TestCase):
+    def test_goliath_uses_only_health_samples_with_the_augment(self):
+        self.document["summary"].update(mapId=12, participants=[{"id": 1, "champion": "Garen"}])
+        acquisitions = self.document["analysis"]["augmentTrackers"]["provenance"][
+            "augmentAcquisitions"
+        ]
+        acquisitions[0]["augmentId"] = 1041
+        acquisitions.append({"participantId": 1, "augmentId": 317, "firstObservedAt": 150})
+        stats = {
+            "snapshots": [
+                {"time": time, "players": [{"id": 1, "values": {"healthMax": health}}]}
+                for time, health in [(60, 9000), (120, 4050), (180, 9500)]
+            ]
+        }
+        metric = analyze_stat_bonuses(self.document, stats)["players"][0]["metrics"][0]
+        self.assertAlmostEqual(metric["value"], 1050)
+        self.assertEqual(metric["observedAt"], 120)
+        self.assertEqual(metric["sampleCount"], 1)
+
+    def test_juicebox_models_percent_only_during_verified_ownership(self):
+        self.document["summary"]["mapId"] = 12
+        acquisitions = self.document["analysis"]["augmentTrackers"]["provenance"][
+            "augmentAcquisitions"
+        ]
+        acquisitions[0]["augmentId"] = 2132
+        acquisitions.append({"participantId": 1, "augmentId": 317, "firstObservedAt": 150})
+        self.stats["snapshots"][-1]["players"][0]["values"]["abilityPower"] = 1200
+        metric = analyze_stat_bonuses(self.document, self.stats)["players"][0]["metrics"][0]
+        self.assertEqual(
+            (round(metric["value"], 2), metric["unit"], metric["sampleCount"]), (7, "percent", 1)
+        )
+
     def setUp(self):
         self.document = {
             "source": {"build": "16.23.841.8428"},
@@ -47,6 +78,26 @@ class StatBonusTests(unittest.TestCase):
         d["source"]["build"] = "unknown"
         self.assertEqual(analyze_stat_bonuses(d, self.stats)["players"], [])
 
+    def test_mana_conversion_requires_mana_owner_and_stops_at_pandora(self):
+        self.document["summary"].update(mapId=12, participants=[{"id": 1, "champion": "Ryze"}])
+        acquisitions = self.document["analysis"]["augmentTrackers"]["provenance"][
+            "augmentAcquisitions"
+        ]
+        acquisitions[0]["augmentId"] = 1056
+        acquisitions.append({"participantId": 1, "augmentId": 12317, "firstObservedAt": 150})
+        stats = {
+            "snapshots": [
+                {"time": time, "players": [{"id": 1, "values": {"powerMax": mana}}]}
+                for time, mana in [(60, 4000), (120, 2400), (150, 5000), (180, 6000)]
+            ]
+        }
+        metric = analyze_stat_bonuses(self.document, stats)["players"][0]["metrics"][0]
+        self.assertEqual(
+            (metric["value"], metric["sampleCount"], metric["validBefore"]), (1200, 1, 150)
+        )
+        self.document["summary"]["participants"][0]["champion"] = "Garen"
+        self.assertEqual(analyze_stat_bonuses(self.document, stats)["players"], [])
+
     def test_zero_is_real_and_other_player_or_nonfinite_values_are_ignored(self):
         self.stats["snapshots"] = [
             {
@@ -61,6 +112,21 @@ class StatBonusTests(unittest.TestCase):
         metric = analyze_stat_bonuses(self.document, self.stats)["players"][0]["metrics"][0]
         self.assertEqual(metric["value"], 0)
         self.assertEqual(metric["sampleCount"], 1)
+
+    def test_big_brain_models_capacity_only_during_observed_ownership(self):
+        self.document["summary"]["mapId"] = 12
+        acquisitions = self.document["analysis"]["augmentTrackers"]["provenance"][
+            "augmentAcquisitions"
+        ]
+        acquisitions[0]["augmentId"] = 1180
+        acquisitions.append({"participantId": 1, "augmentId": 317, "firstObservedAt": 150})
+        self.stats["snapshots"][-1]["players"][0]["values"]["abilityPower"] = 900
+        metric = analyze_stat_bonuses(self.document, self.stats)["players"][0]["metrics"][0]
+        self.assertEqual(metric["stat"], "shieldCapacity")
+        self.assertEqual(
+            (metric["value"], metric["observedAt"], metric["sampleCount"], metric["validBefore"]),
+            (600, 120, 1, 150),
+        )
 
     def test_renderer_projection_uses_validated_snapshot_cache(self):
         from match_data import match_data

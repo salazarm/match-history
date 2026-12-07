@@ -1,6 +1,21 @@
 import { z } from "zod";
 
 const finite = z.number().finite();
+const ShieldObservationSchema = z.object({
+  time: finite.nonnegative(),
+  participantId: z.number().int(),
+  amount: finite.positive(),
+});
+const EchoCastSchema = z.object({
+  time: finite.nonnegative(),
+  damage: z.array(
+    z.object({
+      time: finite.nonnegative(),
+      targetId: z.number().int().positive(),
+      amount: finite.positive(),
+    }),
+  ),
+});
 export const MatchIdSchema = z.string().regex(/^(?:[A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})$/);
 export const ValuesSchema = z.record(z.string(), z.union([finite, z.boolean(), z.null()]));
 export const PlayerSchema = z.object({
@@ -104,12 +119,18 @@ const StatBonusFieldsSchema = z.object({
   stat: z.string(),
   observedAt: finite,
   acquiredAt: finite,
+  validBefore: finite.optional(),
   sampleCount: finite.nonnegative(),
 });
 const StatBonusMetricSchema = z.discriminatedUnion("source", [
   StatBonusFieldsSchema.extend({
     source: z.literal("calculated-from-recorded-snapshots"),
-    formula: z.object({ inputStat: z.string(), coefficient: finite, calculation: z.string() }),
+    formula: z.object({
+      inputStat: z.string(),
+      coefficient: finite,
+      calculation: z.string(),
+      constant: finite.optional(),
+    }),
   }),
   StatBonusFieldsSchema.extend({
     source: z.literal("calculated-from-recorded-replay-attributes"),
@@ -129,6 +150,14 @@ const MetricSchema = z.object({
   scope: z.string().optional(),
   kind: z.string().optional(),
   lastObservedAt: finite.nullable().optional(),
+  history: z
+    .array(
+      z.object({
+        start: finite,
+        samples: z.array(z.object({ time: finite, value: finite })),
+      }),
+    )
+    .optional(),
   variableIndex: z.number().optional(),
   decimals: z.number().nullable().optional(),
   observationScope: z.string().optional(),
@@ -157,6 +186,46 @@ const TrackersSchema = z.object({
           z.object({ participantId: z.number(), augmentId: z.number(), firstObservedAt: finite }),
         )
         .default([]),
+      pandoraGrants: z
+        .array(
+          z.object({
+            participantId: z.number(),
+            pandoraId: z.number(),
+            augmentId: z.number(),
+            firstObservedAt: finite,
+          }),
+        )
+        .default([]),
+      augmentReplacements: z
+        .array(
+          z.object({
+            participantId: z.number(),
+            augmentId: z.number(),
+            replacementAugmentId: z.number().optional(),
+            time: finite.nonnegative(),
+          }),
+        )
+        .optional(),
+      transmuteGrants: z
+        .array(
+          z.object({
+            participantId: z.number(),
+            grantingAugmentId: z.number(),
+            augmentId: z.number(),
+            firstObservedAt: finite,
+          }),
+        )
+        .default([]),
+      soulGrants: z
+        .array(
+          z.object({
+            participantId: z.number(),
+            grantingAugmentId: z.number(),
+            augmentId: z.number(),
+            firstObservedAt: finite,
+          }),
+        )
+        .optional(),
     })
     .optional(),
   players: z
@@ -219,8 +288,418 @@ export const MatchDataSchema = z.object({
       finite,
       z.string().nullable().optional(),
       z.string().optional(),
+      z.string().nullable().optional(),
     ]),
   ),
+  casts: z
+    .object({
+      status: z.literal("available"),
+      events: z.array(
+        z.object({
+          id: z.string().min(1),
+          time: finite.nonnegative(),
+          participantId: z.number().int().positive(),
+          ability: z.string().min(1).optional(),
+          skillshot: z.literal(true).optional(),
+          hitEventIndices: z.array(z.number().int().nonnegative()).optional(),
+          projectileCollision: z
+            .object({ targetId: z.number().int().positive(), time: finite.nonnegative() })
+            .optional(),
+          targetReveal: z
+            .object({ targetId: z.number().int().positive(), time: finite.nonnegative() })
+            .optional(),
+          controlEventIndices: z.array(z.number().int().nonnegative()).optional(),
+          chargeSeconds: finite.nonnegative().optional(),
+          projectileFlightSeconds: finite.nonnegative().optional(),
+          cooldownRefundSeconds: finite.positive().optional(),
+          projectileTravelUnits: finite.nonnegative().optional(),
+          projectileParameters: z
+            .object({ speedUnitsPerSecond: finite.positive(), rangeUnits: finite.positive() })
+            .optional(),
+          echoCast: z
+            .discriminatedUnion("kind", [
+              EchoCastSchema.extend({
+                kind: z.literal("volley"),
+                delayFromLaunch: finite.positive(),
+                secondaryDamage: EchoCastSchema.shape.damage.optional(),
+                ludensDamage: EchoCastSchema.shape.damage.optional(),
+                ludensPrimaryDamage: EchoCastSchema.shape.damage.optional(),
+              }),
+              EchoCastSchema.extend({ kind: z.literal("area") }),
+              EchoCastSchema.extend({ kind: z.literal("area-activation"), damage: z.tuple([]) }),
+              EchoCastSchema.extend({
+                kind: z.literal("inferred-area"),
+                hemorrhageDamage: EchoCastSchema.shape.damage.optional(),
+              }),
+            ])
+            .optional(),
+          outcome: z.enum(["missed", "non-champion"]).optional(),
+        }),
+      ),
+      skillshotHits: z
+        .array(z.object({ eventIndex: z.number().int().nonnegative(), ability: z.string().min(1) }))
+        .optional(),
+      crowdControl: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            targetId: z.number().int().positive(),
+            ability: z.string().min(1),
+            kind: z.enum(["root", "charm", "knockup", "stun", "slow", "hook"]),
+            start: finite.nonnegative(),
+            end: finite.nonnegative(),
+          }),
+        )
+        .optional(),
+      mysticPunchRefunds: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            hitTarget: z.enum(["champion", "other"]).optional(),
+            basicSeconds: finite.positive(),
+            ultimateSeconds: finite.positive(),
+            abilities: z.number().int().min(2).max(4),
+          }),
+        )
+        .optional(),
+      arcaneAxiom: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            qualifyingDeaths: z.array(finite.nonnegative()),
+            refunds: z.array(z.object({ time: finite.nonnegative(), seconds: finite.positive() })),
+            replacedAt: finite.nonnegative().optional(),
+          }),
+        )
+        .optional(),
+      heavyHitter: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            hits: z.array(
+              z.object({
+                time: finite.nonnegative(),
+                rawBonus: finite.positive(),
+                armorAdjustedBonus: finite.positive().optional(),
+                recordedDamageIndex: z.number().int().nonnegative().optional(),
+              }),
+            ),
+          }),
+        )
+        .optional(),
+      heartsteel: z
+        .array(
+          z.object({
+            time: finite.nonnegative(),
+            participantId: z.number().int().positive(),
+            targetId: z.number().int().positive(),
+            healthGain: finite.positive().optional(),
+            damageEventIndex: z.number().int().nonnegative().optional(),
+          }),
+        )
+        .optional(),
+      heartsteelHealth: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            observations: z.array(
+              z.object({ time: finite.nonnegative(), health: z.number().int().nonnegative() }),
+            ),
+          }),
+        )
+        .optional(),
+      weaponDestiny: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            itemId: z.number().int().positive(),
+            validBefore: finite.nonnegative().optional(),
+            observations: z.array(
+              z.object({ time: finite.nonnegative(), upgrades: z.number().int().nonnegative() }),
+            ),
+            stats: z.array(
+              z.object({
+                stat: z.string(),
+                perUpgrade: finite.positive(),
+                corroborated: z.boolean(),
+              }),
+            ),
+          }),
+        )
+        .optional(),
+      boomBassHits: z
+        .array(
+          z.object({
+            eventIndex: z.number().int().nonnegative(),
+            attackSpeedPercent: z.tuple([finite.nonnegative(), finite.nonnegative()]).optional(),
+            estimatedWindupTicksSaved: z.number().int().positive().optional(),
+          }),
+        )
+        .optional(),
+      frozenHeartHits: z
+        .array(
+          z.object({
+            eventIndex: z.number().int().nonnegative(),
+            itemOwnerId: z.number().int().positive(),
+            auraStart: finite.nonnegative().optional(),
+            estimatedWindupTicksAdded: z.number().int().positive().optional(),
+          }),
+        )
+        .optional(),
+      shadowflameDamage: z
+        .array(
+          z.object({
+            eventIndex: z.number().int().nonnegative(),
+            bonusDamage: finite.positive(),
+          }),
+        )
+        .optional(),
+      goliathAttackDamage: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      witchfulAnnieDamage: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            effect: z.enum(["AnnieQ", "AnnieW", "AnnieE", "AnnieR"]),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      goliathAdaptive: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            stat: z.enum(["AD", "AP"]),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      muramanaAwe: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            time: finite,
+            maxMana: finite.positive(),
+            bonusAD: finite.positive(),
+          }),
+        )
+        .optional(),
+      bloodthirsterHealing: z
+        .array(
+          z.object({ participantId: z.number().int(), time: finite, amount: finite.positive() }),
+        )
+        .optional(),
+      enPassantHealing: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            time: finite.nonnegative(),
+            amount: finite.nonnegative(),
+            hits: z.number().int().positive(),
+          }),
+        )
+        .optional(),
+      enPassantShieldDamage: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            time: finite.nonnegative(),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      itemStatPeaks: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            itemId: z.number().int(),
+            stat: z.enum(["armor", "magicResistance", "abilityPower"]),
+            time: finite,
+            value: finite,
+          }),
+        )
+        .optional(),
+      seryldaSlows: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            target: z.number().int(),
+            start: finite,
+            end: finite,
+          }),
+        )
+        .optional(),
+      hextechSoulSlows: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            target: z.number().int(),
+            start: finite,
+            end: finite,
+          }),
+        )
+        .optional(),
+      ragebladeWindows: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            start: finite,
+            end: finite,
+            fullStackStart: finite.optional(),
+          }),
+        )
+        .optional(),
+      eclipseShields: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            time: finite,
+            grant: z.object({ time: finite, amount: finite }).optional(),
+            breakObservedAt: finite.optional(),
+          }),
+        )
+        .optional(),
+      apScaling: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            augmentId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            amount: finite,
+          }),
+        )
+        .optional(),
+      blueBarrierShields: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      steadfasterEntries: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            armor: finite.positive(),
+            magicResistance: finite.positive(),
+          }),
+        )
+        .optional(),
+      madScientistForms: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            time: finite,
+            form: z.enum(["tiny", "large"]),
+          }),
+        )
+        .optional(),
+      augmentActivations: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            augmentId: z.number().int().positive(),
+            start: finite.nonnegative(),
+            end: finite.nonnegative().optional(),
+            earlyUltimateAt: finite.nonnegative().optional(),
+            earlyUltimateHitIndices: z.array(z.number().int().nonnegative()).optional(),
+            cooldownRefund: z
+              .object({ seconds: finite.positive(), abilities: z.number().int().min(1).max(3) })
+              .optional(),
+            shieldGranted: z
+              .object({ time: finite.nonnegative(), amount: finite.positive() })
+              .optional(),
+          }),
+        )
+        .optional(),
+      bigBrainBreaks: z
+        .array(
+          z.object({
+            time: finite.nonnegative(),
+            participantId: z.number().int(),
+            eventIndex: z.number().int().nonnegative().optional(),
+          }),
+        )
+        .optional(),
+      knightsVowImpact: z
+        .array(
+          z.object({
+            kind: z.enum(["avoided", "healing"]),
+            participantId: z.number().int(),
+            allyId: z.number().int(),
+            time: finite.nonnegative(),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      augmentHitHealing: z
+        .array(
+          z.object({
+            time: finite.nonnegative(),
+            participantId: z.number().int(),
+            augmentId: z.number().int(),
+            amount: finite.positive(),
+            spell: z.string().optional(),
+          }),
+        )
+        .optional(),
+      unendingHealing: z
+        .array(
+          z.object({
+            time: finite.nonnegative(),
+            participantId: z.number().int(),
+            amount: finite.positive(),
+          }),
+        )
+        .optional(),
+      squallSpreads: z
+        .array(
+          z.object({
+            time: finite.nonnegative(),
+            participantId: z.number().int(),
+            primaryId: z.number().int(),
+            targetId: z.number().int(),
+            damageEventIndex: z.number().int().nonnegative().optional(),
+            delayedDamageEventIndex: z.number().int().nonnegative().optional(),
+          }),
+        )
+        .optional(),
+      squallCounterBoundaries: z
+        .array(
+          z.object({
+            participantId: z.number().int(),
+            itemStart: finite.nonnegative(),
+            firstSampleAt: finite.nonnegative(),
+            baseline: finite.nonnegative(),
+          }),
+        )
+        .optional(),
+      bigBrainGrants: z.array(ShieldObservationSchema).optional(),
+      bigBrainAbsorption: z.array(ShieldObservationSchema).optional(),
+      autoAttackStarts: z
+        .array(
+          z.object({
+            eventIndex: z.number().int().nonnegative(),
+            start: finite.nonnegative(),
+            estimatedRelease: finite.nonnegative().optional(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
   eliminations: z.array(EliminationSchema),
   positionSource: z.string().nullable().optional(),
   eliminationValidation: z.object({ kdaVerified: z.boolean().optional() }).default({}),
@@ -272,8 +751,33 @@ export const MatchDataSchema = z.object({
       ),
     })
     .optional(),
+  collectorBonusGold: z
+    .array(
+      z.object({
+        participantId: z.number().int(),
+        killTimes: z.array(finite),
+        goldPerKill: z.number().int().positive(),
+      }),
+    )
+    .optional(),
+  itemDamage: z
+    .array(
+      z.object({
+        eventIndex: z.number().int().nonnegative(),
+        itemId: z.number().int(),
+        participantId: z.number().int(),
+        protectedParticipantId: z.number().int().optional(),
+      }),
+    )
+    .optional(),
   augmentDamage: z
     .object({
+      eventAttributions: z
+        .array(
+          z.object({ eventIndex: z.number().int().nonnegative(), augmentId: z.number().int() }),
+        )
+        .optional(),
+      effectNames: z.record(z.string(), z.string()).optional(),
       players: z
         .array(
           z.object({
@@ -284,6 +788,17 @@ export const MatchDataSchema = z.object({
                 damage: finite.nullable().optional(),
                 hits: finite.optional(),
                 instances: finite.optional(),
+                championsHit: finite.nullable().optional(),
+                firstHitAt: finite.nullable().optional(),
+                lastHitAt: finite.nullable().optional(),
+                largestHit: finite.nullable().optional(),
+                eliminationTriggers: z
+                  .object({
+                    count: finite,
+                    lastObservedAt: finite,
+                    times: z.array(finite).optional(),
+                  })
+                  .optional(),
                 metric: z.string().optional(),
                 status: z.string().optional(),
                 reason: z.string().optional(),
@@ -295,6 +810,7 @@ export const MatchDataSchema = z.object({
     })
     .nullable()
     .optional(),
+  heavyHitterAutos: z.record(z.string(), z.array(finite.nonnegative())).optional(),
   ks: z
     .object({
       status: z.string(),

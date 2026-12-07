@@ -1,12 +1,108 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MatchDataSchema } from "../../domain/model";
+import { CrowdControlStats } from "./CrowdControlStats";
 import { Stats } from "./Stats";
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock("../../api/resources", () => ({
   useMatchStats: () => ({ data: undefined, error: null, isLoading: false, load }),
 }));
+it("clips observed control to the chosen window and counts overlapping time once per target", () => {
+  const data = MatchDataSchema.parse({
+    matchId: "NA1_123",
+    revision: "one",
+    duration: 120,
+    version: "16.23",
+    file: "NA1-123.rofl",
+    analysisReady: true,
+    players: [],
+    eliminations: [],
+    events: [],
+    casts: {
+      status: "available",
+      events: [],
+      crowdControl: [
+        { participantId: 1, targetId: 2, ability: "Dark Binding", kind: "root", start: 4, end: 7 },
+        { participantId: 1, targetId: 2, ability: "Dark Binding", kind: "root", start: 6, end: 9 },
+        { participantId: 1, targetId: 3, ability: "Dark Binding", kind: "root", start: 6, end: 9 },
+      ],
+    },
+  });
+  render(<CrowdControlStats data={data} range={{ from: 5, until: 8 }} />);
+  expect(
+    screen.getByRole("row", { name: "Unknown champion Dark Binding Root 3 2 5.00s" }),
+  ).toBeTruthy();
+});
+it("separates landed skillshots, explicit misses, and unresolved casts", () => {
+  const data = MatchDataSchema.parse({
+    matchId: "NA1_123",
+    revision: "one",
+    duration: 120,
+    version: "16.23",
+    file: "NA1-123.rofl",
+    analysisReady: true,
+    players: [],
+    eliminations: [],
+    events: [[15, 1, 2, 20, null, "spell"]],
+    casts: {
+      status: "available",
+      events: [
+        {
+          id: "hit",
+          time: 14,
+          participantId: 1,
+          ability: "Arrow",
+          skillshot: true,
+          hitEventIndices: [0, 0],
+        },
+        {
+          id: "miss",
+          time: 30,
+          participantId: 1,
+          ability: "Arrow",
+          skillshot: true,
+          outcome: "missed",
+        },
+        {
+          id: "unknown",
+          time: 50,
+          participantId: 1,
+          ability: "Arrow",
+          skillshot: true,
+          hitEventIndices: [1],
+        },
+        {
+          id: "hit-only",
+          time: 14,
+          participantId: 1,
+          ability: "Needle",
+          skillshot: true,
+          hitEventIndices: [0],
+        },
+        {
+          id: "root-only",
+          time: 60,
+          participantId: 1,
+          ability: "Binding",
+          skillshot: true,
+          controlEventIndices: [0, 0],
+        },
+      ],
+      crowdControl: [
+        { participantId: 1, targetId: 2, ability: "Binding", kind: "root", start: 61, end: 63 },
+      ],
+    },
+  });
+  render(<Stats data={data} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Statistics view" }), {
+    target: { value: "skillshots" },
+  });
+  expect(screen.getByRole("row", { name: "Unknown champion Arrow 1 1 1" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Unknown champion Needle 1 — 0" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Unknown champion Binding 1 — 0" })).toBeTruthy();
+});
+
 it("exposes provenance in a visible readout and keeps it available on keyboard focus", () => {
   const data = MatchDataSchema.parse({
     matchId: "NA1_123",

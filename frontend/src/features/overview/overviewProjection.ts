@@ -108,7 +108,7 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
   for (const player of data.players) builds.set(player.id, []);
   const counts = new Map<number, Map<number, number>>();
   const incomplete = new Set<number>();
-  const events = [
+  const buildEvents = [
     ...(details?.events ?? []),
     ...data.progression.events.filter(
       (event) =>
@@ -120,6 +120,15 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
             other.itemId === event.itemId,
         ),
     ),
+  ];
+  const playersWithBuildEvents = new Set(
+    buildEvents
+      .filter((event) => event.itemId || event.type === "ITEM_UNDO")
+      .map((event) => event.participantId),
+  );
+  const events = [
+    ...buildEvents,
+    ...purchases.filter((event) => !playersWithBuildEvents.has(event.participantId)),
   ].sort((a, b) => a.time - b.time);
   const remove = (inventory: Map<number, number>, id: number, participantId: number) => {
     const count = inventory.get(id) ?? 0;
@@ -155,7 +164,11 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
     if (changed)
       builds.get(event.participantId)?.push({
         time: event.time,
-        value: { items: [...inventory.keys()], partial: incomplete.has(event.participantId) },
+        value: {
+          items: [...inventory.keys()],
+          partial:
+            incomplete.has(event.participantId) || !playersWithBuildEvents.has(event.participantId),
+        },
       });
   }
   const validatedBuilds = new Set<number>();
@@ -202,6 +215,7 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
       for (const reading of readings) {
         if (
           reading.time < metric.acquiredAt ||
+          (metric.validBefore !== undefined && reading.time >= metric.validBefore) ||
           reading.time > data.duration ||
           !Number.isFinite(reading.value)
         )
@@ -279,7 +293,7 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
           skinId: original?.skinId,
           values: observed,
           items: build?.items ?? [],
-          spells: [],
+          spells: original?.spells ?? [],
           augments: [...new Set(augments)],
         };
       }),

@@ -11,6 +11,7 @@ from pathlib import Path
 from library import _read_json, read_replay_footer
 
 _launch_lock = threading.Lock()
+_NOT_FOUND = object()
 _IDLE_PHASES = {
     "None",
     "Lobby",
@@ -36,11 +37,14 @@ def _digest(path):
     return result.hexdigest()
 
 
-def _request(client, endpoint, *, method="GET", body=None):
+def _request(client, endpoint, *, method="GET", body=None, allow_missing=False):
     try:
         return client.request(endpoint, method=method, body=body)
     except urllib.error.HTTPError as error:
+        status = error.code
         error.close()
+        if allow_missing and status == 404:
+            return _NOT_FOUND
         raise ReplayPlaybackError(
             "client_unavailable",
             "League could not complete the replay request. Keep the client signed in and try again.",
@@ -52,7 +56,17 @@ def _request(client, endpoint, *, method="GET", body=None):
 
 
 def _idle(client):
-    session = _request(client, "/lol-gameflow/v1/session")
+    session = _request(client, "/lol-gameflow/v1/session", allow_missing=True)
+    if session is _NOT_FOUND:
+        phase = _request(client, "/lol-gameflow/v1/gameflow-phase")
+        if (
+            phase == "None"
+            and _request(client, "/lol-gameflow/v1/active-game", allow_missing=True) is _NOT_FOUND
+        ):
+            return
+        raise ReplayPlaybackError(
+            "game_active", "Finish the current League activity before opening a replay."
+        )
     if not isinstance(session, dict) or not isinstance(session.get("phase"), str):
         raise ReplayPlaybackError(
             "client_unavailable",
@@ -194,6 +208,11 @@ def _prepare_metadata(client, identity, build, document):
     if isinstance(metadata, dict) and metadata.get("state") in ("incompatible", "unsupported"):
         raise ReplayPlaybackError(
             "incompatible", "League cannot play this replay with the installed game version."
+        )
+    if not isinstance(metadata, dict) or metadata.get("state") != "watch":
+        raise ReplayPlaybackError(
+            "not_ready",
+            "League has not marked this saved replay as ready to watch. Check its replay status in the League client.",
         )
 
 

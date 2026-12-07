@@ -113,11 +113,13 @@
   z-index: 2;
   background: #05131d;
 }
-.as-table thead th {
+.as-table thead {
   position: sticky;
   top: 0;
   z-index: 4;
   background: #071923;
+}
+.as-table thead th {
   text-align: center;
 }
 .as-table .as-group th {
@@ -128,9 +130,6 @@
   text-align: left;
   font-size: 11px;
   padding-top: 12px;
-}
-.as-table thead tr:nth-child(2) th {
-  top: 29px;
 }
 .as-table thead th[rowspan] {
   z-index: 5;

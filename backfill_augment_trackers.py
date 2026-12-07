@@ -6,7 +6,7 @@ import math
 import urllib.error
 import urllib.request
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from augment_trackers import attach_recorded_trackers
@@ -51,6 +51,38 @@ def summarize(result):
     return dict(counts)
 
 
+def process_match(path, replay, force):
+    try:
+        document = _read_json(path, None)
+        if not isinstance(document, dict):
+            raise ValueError("Match document could not be read")
+        if force:
+            attach_recorded_trackers(document, replay, force=True)
+        publish_match(path, document, replay_path=replay)
+        result = document.get("analysis", {}).get("augmentTrackers", {})
+        return {
+            "matchId": document.get("matchId", path.stem),
+            "status": result.get("status", "unavailable"),
+            "counts": summarize(result),
+            "reason": result.get("reason"),
+        }
+    except Exception as error:
+        return {"matchId": path.stem, "status": "error", "error": type(error).__name__}
+
+
+def process_matches(candidates, workers, force):
+    count = min(len(candidates), max(1, min(8, workers)))
+    if count <= 1:
+        for path, replay in candidates:
+            yield process_match(path, replay, force)
+        return
+    with ProcessPoolExecutor(max_workers=count) as pool:
+        for future in as_completed(
+            [pool.submit(process_match, path, replay, force) for path, replay in candidates]
+        ):
+            yield future.result()
+
+
 def backfill(root, *, match_id=None, force=False, workers=2, report_path=None):
     root = Path(root).resolve()
     require_offline(root)
@@ -76,7 +108,7 @@ def backfill(root, *, match_id=None, force=False, workers=2, report_path=None):
         if replay is None:
             skipped["no-archive"] += 1
             continue
-        candidates.append((path, replay, document))
+        candidates.append((path, replay))
     report = {
         "schema": "league-augment-tracker-backfill/v1",
         "status": "running",
@@ -88,38 +120,15 @@ def backfill(root, *, match_id=None, force=False, workers=2, report_path=None):
     }
     _atomic_json(report_path, report)
 
-    def process(candidate):
-        path, replay, document = candidate
-        try:
-            if force:
-                attach_recorded_trackers(document, replay, force=True)
-            publish_match(path, document, replay_path=replay)
-            result = document.get("analysis", {}).get("augmentTrackers", {})
-            return {
-                "matchId": document.get("matchId", path.stem),
-                "status": result.get("status", "unavailable"),
-                "counts": summarize(result),
-                "reason": result.get("reason"),
-            }
-        except Exception as error:
-            return {
-                "matchId": document.get("matchId", path.stem),
-                "status": "error",
-                "error": type(error).__name__,
-            }
-
     totals = Counter()
-    with ThreadPoolExecutor(max_workers=max(1, min(4, workers))) as pool:
-        futures = [pool.submit(process, candidate) for candidate in candidates]
-        for future in as_completed(futures):
-            row = future.result()
-            report["matches"].append(row)
-            report["completed"] += 1
-            totals[row["status"]] += 1
-            for key, value in row.get("counts", {}).items():
-                totals["metrics-" + key] += value
-            report["counts"] = dict(totals)
-            _atomic_json(report_path, report)
+    for row in process_matches(candidates, workers, force):
+        report["matches"].append(row)
+        report["completed"] += 1
+        totals[row["status"]] += 1
+        for key, value in row.get("counts", {}).items():
+            totals["metrics-" + key] += value
+        report["counts"] = dict(totals)
+        _atomic_json(report_path, report)
     report["status"] = "complete"
     _atomic_json(report_path, report)
     return report

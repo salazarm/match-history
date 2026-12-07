@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Portrait } from "../../components/Portrait";
 import { clampWindow, TimeWindow } from "../../components/TimeWindow";
 import { clock, number, playerColor } from "../../domain/format";
 import type { MatchData, TimeRange } from "../../domain/model";
-import { indexPixels, nearestPixel, type PixelIndex } from "./hitTest";
+import { AbilityDamage } from "./AbilityDamage";
+import { ActionAbility } from "./ActionAbility";
+import { ActionTimeline, actionInks as inks, type ActionKind as Kind } from "./ActionTimeline";
+import { CastTimeline } from "./CastTimeline";
 import "./actions.css";
 
-type Kind = "attack" | "spell" | "unknown";
 type Hit = {
   id: number;
   time: number;
@@ -15,34 +17,34 @@ type Hit = {
   amount: number;
   kind: Kind;
 };
-type Bucket = { x: number; y: number; hits: Hit[] };
-const inks: Record<Kind, string> = { attack: "#d9b866", spell: "#53d9cb", unknown: "#a3a9b5" };
 export function Actions({
   data,
   range,
   participantIds,
   compact = false,
   opponentsOnly = false,
+  compactTimelines,
 }: {
   data: MatchData;
   range?: TimeRange;
   participantIds?: number[];
   compact?: boolean;
   opponentsOnly?: boolean;
+  compactTimelines?: { casts: boolean; hits: boolean };
 }) {
   const [local, setLocal] = useState<TimeRange>(range || { from: 0, until: data.duration }),
     [enabled, setEnabled] = useState(() => new Set(data.players.map((p) => p.id))),
     [kinds, setKinds] = useState<Set<Kind>>(new Set(["attack", "spell", "unknown"]));
-  const [hover, setHover] = useState<{ bucket: Bucket; x: number; y: number } | null>(null),
-    [width, setWidth] = useState(800);
-  const canvas = useRef<HTMLCanvasElement>(null),
-    host = useRef<HTMLDivElement>(null),
-    pixels = useRef<PixelIndex<Bucket>>(new Map()),
-    drag = useRef<{ x: number; range: TimeRange } | null>(null),
-    pointerFrame = useRef(0);
-  const windowRange = range || local,
-    span = Math.max(0.001, windowRange.until - windowRange.from),
-    rowHeight = compact ? 38 : 58;
+  const [view, setView] = useState<"hits" | "casts">(!compact && data.casts ? "casts" : "hits");
+  const [linkedHits, setLinkedHits] = useState<ReadonlySet<number> | null>(null);
+  const [onlyBoomBass, setOnlyBoomBass] = useState(false);
+  const [onlyFrozenHeart, setOnlyFrozenHeart] = useState(false);
+  const [showAbilityDamage, setShowAbilityDamage] = useState(false);
+  const abilityDamageId = useId();
+  const showingCasts = !compact && view === "casts";
+  const showCasts = compact ? (compactTimelines?.casts ?? false) : showingCasts;
+  const showHits = compact ? (compactTimelines?.hits ?? true) : !showingCasts;
+  const windowRange = range || local;
   const people = useMemo(
     () =>
       data.players.filter(
@@ -50,9 +52,25 @@ export function Actions({
       ),
     [data.players, participantIds, enabled],
   );
+  const boomBassHits = useMemo(
+    () => new Map(data.casts?.boomBassHits?.map((hit) => [hit.eventIndex, hit])),
+    [data.casts?.boomBassHits],
+  );
+  const frozenHeartHits = useMemo(
+    () => new Map(data.casts?.frozenHeartHits?.map((hit) => [hit.eventIndex, hit])),
+    [data.casts?.frozenHeartHits],
+  );
+  const autoAttackStarts = useMemo(
+    () => new Map(data.casts?.autoAttackStarts?.map((hit) => [hit.eventIndex, hit])),
+    [data.casts?.autoAttackStarts],
+  );
+  const bigBrainBreaks = useMemo(
+    () => new Set(data.casts?.bigBrainBreaks?.map((entry) => entry.eventIndex)),
+    [data.casts?.bigBrainBreaks],
+  );
   const hits = useMemo(() => {
     const result: Hit[] = [];
-    for (const raw of data.events) {
+    for (const [index, raw] of data.events.entries()) {
       const [time, source, target, amount, , classification] = raw;
       const kind: Kind =
         classification === "attack" ? "attack" : classification === "spell" ? "spell" : "unknown";
@@ -62,7 +80,7 @@ export function Actions({
           data.players.find((p) => p.id === target)?.team
       )
         continue;
-      result.push({ id: result.length, time, source, target, amount, kind });
+      result.push({ id: index, time, source, target, amount, kind });
     }
     return result.sort((a, b) => a.time - b.time);
   }, [data, opponentsOnly]);
@@ -73,82 +91,34 @@ export function Actions({
           hit.time >= windowRange.from &&
           hit.time <= windowRange.until &&
           enabled.has(hit.source) &&
-          kinds.has(hit.kind) &&
+          (linkedHits
+            ? linkedHits.has(hit.id)
+            : onlyBoomBass || onlyFrozenHeart
+              ? (!onlyBoomBass || boomBassHits.has(hit.id)) &&
+                (!onlyFrozenHeart || frozenHeartHits.has(hit.id))
+              : kinds.has(hit.kind)) &&
           (!participantIds || participantIds.includes(hit.source)),
       ),
-    [hits, windowRange.from, windowRange.until, enabled, kinds, participantIds],
+    [
+      hits,
+      windowRange.from,
+      windowRange.until,
+      enabled,
+      kinds,
+      linkedHits,
+      participantIds,
+      onlyBoomBass,
+      boomBassHits,
+      onlyFrozenHeart,
+      frozenHeartHits,
+    ],
   );
-  useEffect(() => {
-    const element = host.current;
-    if (!element) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) setWidth(Math.max(20, entry.contentRect.width));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => () => cancelAnimationFrame(pointerFrame.current), []);
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const context = element.getContext("2d");
-    if (!context) return;
-    const ratio = Math.min(2, devicePixelRatio || 1),
-      height = 32 + people.length * rowHeight;
-    element.width = Math.round(width * ratio);
-    element.height = Math.round(height * ratio);
-    context.scale(ratio, ratio);
-    context.fillStyle = "#010d16";
-    context.fillRect(0, 0, width, height);
-    context.font = "11px Segoe UI";
-    context.textBaseline = "middle";
-    for (let n = 0; n <= 5; n++) {
-      const x = 6 + (n / 5) * (width - 12);
-      context.strokeStyle = "#23343d";
-      context.beginPath();
-      context.moveTo(x, 24);
-      context.lineTo(x, height);
-      context.stroke();
-      context.fillStyle = "#a09b8c";
-      context.fillText(clock(windowRange.from + (span * n) / 5), Math.min(width - 35, x), 12);
-    }
-    const rows = new Map(people.map((p, i) => [p.id, i])),
-      bins = new Map<string, Bucket>();
-    for (const hit of visible) {
-      const row = rows.get(hit.source);
-      if (row === undefined) continue;
-      const x = Math.round(6 + ((hit.time - windowRange.from) / span) * (width - 12)),
-        y =
-          32 +
-          row * rowHeight +
-          rowHeight / 2 +
-          { attack: -1, spell: 0, unknown: 1 }[hit.kind] * (compact ? 6 : 9),
-        key = `${row}-${x}-${hit.kind}`;
-      const bucket = bins.get(key) || { x, y, hits: [] };
-      bucket.hits.push(hit);
-      bins.set(key, bucket);
-    }
-    const buckets = [...bins.values()];
-    pixels.current = indexPixels(buckets);
-    for (const bucket of buckets) {
-      const hit = bucket.hits[0];
-      if (!hit) continue;
-      context.fillStyle = inks[hit.kind];
-      if (hit.kind === "spell" && span <= 60) {
-        context.beginPath();
-        context.arc(bucket.x, bucket.y, 3, 0, Math.PI * 2);
-        context.fill();
-      } else context.fillRect(bucket.x - 1, bucket.y - 3, Math.min(4, bucket.hits.length + 1), 6);
-    }
-  }, [width, people, visible, windowRange.from, span, rowHeight, compact]);
   function toggle(id: number) {
     setEnabled((previous) => {
       const next = new Set(previous);
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
-    setHover(null);
   }
   const name = (id: number) => {
     const p = data.players.find((p) => p.id === id);
@@ -158,11 +128,27 @@ export function Actions({
     <section className={`actions ${compact ? "actions-compact" : ""}`}>
       {!compact && (
         <>
-          <h2>Action Timeline</h2>
-          <p className="feature-muted">
-            Recorded damage instances, including attacks and spell effects. These markers do not
-            imply a cast.
-          </p>
+          <fieldset className="actions-switch" aria-label="Action timeline view">
+            <button
+              type="button"
+              aria-pressed={showingCasts}
+              onClick={() => {
+                setView("casts");
+              }}
+            >
+              Casts
+            </button>
+            <button
+              type="button"
+              aria-pressed={!showingCasts}
+              onClick={() => {
+                setView("hits");
+                setLinkedHits(null);
+              }}
+            >
+              Hits
+            </button>
+          </fieldset>
           <div className="actions-legend">
             {[100, 200].map((team) => {
               const members = data.players.filter((p) => Number(p.team) === team);
@@ -206,117 +192,200 @@ export function Actions({
           />
         </>
       )}
-      <div className="actions-filters">
-        {(["attack", "spell", "unknown"] satisfies Kind[]).map((kind) => (
-          <label key={kind} style={{ color: inks[kind] }}>
-            <input
-              type="checkbox"
-              checked={kinds.has(kind)}
-              onChange={() =>
-                setKinds((previous) => {
-                  const next = new Set(previous);
-                  next.has(kind) ? next.delete(kind) : next.add(kind);
-                  return next;
-                })
-              }
-            />
-            {kind === "attack" ? "Attacks" : kind === "spell" ? "Spell effects" : "Unclassified"}
-          </label>
-        ))}
-        <span>
-          {number(visible.length)} instances · {clock(windowRange.from)}–{clock(windowRange.until)}
-        </span>
-      </div>
-      <div className="actions-grid">
-        <div className="actions-labels" style={{ paddingTop: 32 }}>
-          {people.map((p) => (
-            <div key={p.id} style={{ height: rowHeight, color: playerColor(p) }}>
-              <Portrait alt="" champion={p.champion} size={compact ? 22 : 30} />
-              <span>
-                {p.champion}
-                <small>{p.summoner.split("#")[0]}</small>
-              </span>
-            </div>
-          ))}
-        </div>
-        <div ref={host} className="actions-canvas">
-          <canvas
-            ref={canvas}
-            style={{ width: "100%", height: 32 + people.length * rowHeight }}
-            tabIndex={0}
-            aria-label={`${visible.length} recorded damage instances. Drag to pan; arrow keys pan the interval.`}
-            onKeyDown={(e) => {
-              if (range || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-              e.preventDefault();
-              const shift = (e.shiftKey ? 30 : 5) * (e.key === "ArrowLeft" ? -1 : 1);
-              setLocal(
-                clampWindow(
-                  { from: local.from + shift, until: local.until + shift },
-                  data.duration,
-                ),
-              );
-            }}
-            onPointerDown={(e) => {
-              if (range) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = { x: e.clientX, range: local };
-            }}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
-            onPointerCancel={() => {
-              drag.current = null;
-            }}
-            onLostPointerCapture={() => {
-              drag.current = null;
-            }}
-            onPointerLeave={() => setHover(null)}
-            onPointerMove={(e) => {
-              const x = e.clientX,
-                y = e.clientY,
-                rect = e.currentTarget.getBoundingClientRect();
-              if (drag.current) {
-                const delta = ((x - drag.current.x) / width) * span;
-                const next = clampWindow(
-                  {
-                    from: drag.current.range.from - delta,
-                    until: drag.current.range.until - delta,
-                  },
-                  data.duration,
-                );
-                cancelAnimationFrame(pointerFrame.current);
-                pointerFrame.current = requestAnimationFrame(() => {
-                  setLocal(next);
-                  setHover(null);
-                });
-                return;
-              }
-              cancelAnimationFrame(pointerFrame.current);
-              pointerFrame.current = requestAnimationFrame(() => {
-                const bucket = nearestPixel(pixels.current, x - rect.left, y - rect.top);
-                setHover(bucket ? { bucket, x: x - rect.left, y: y - rect.top } : null);
-              });
-            }}
-          />
-          {hover && (
-            <div
-              className="actions-tooltip"
-              role="tooltip"
-              style={{ left: Math.max(0, Math.min(width - 300, hover.x + 12)), top: hover.y + 12 }}
-            >
-              <strong>{hover.bucket.hits.length} damage instances</strong>
-              {hover.bucket.hits.slice(0, 8).map((hit) => (
+      {showCasts && (
+        <CastTimeline
+          data={data}
+          players={people}
+          range={windowRange}
+          compact={compact}
+          onZoom={range ? undefined : (next) => setLocal(clampWindow(next, data.duration))}
+          onShowHits={
+            compact && !showHits
+              ? undefined
+              : (indices) => {
+                  const times = indices.flatMap((index) => {
+                    const hit = data.events[index];
+                    return hit ? [hit[0]] : [];
+                  });
+                  setLinkedHits(new Set(indices));
+                  setLocal(
+                    clampWindow(
+                      {
+                        from: Math.min(windowRange.from, ...times),
+                        until: Math.max(windowRange.until, ...times),
+                      },
+                      data.duration,
+                    ),
+                  );
+                  setView("hits");
+                }
+          }
+        />
+      )}
+      {showHits && (
+        <>
+          {!compact && (
+            <p className="feature-muted">Damage recorded from attacks and spell effects.</p>
+          )}
+          <div className="actions-filters">
+            {linkedHits ? (
+              <button
+                className="cast-quiet-button"
+                type="button"
+                onClick={() => setLinkedHits(null)}
+              >
+                Clear linked hits
+              </button>
+            ) : (
+              (["attack", "spell", "unknown"] satisfies Kind[]).map((kind) => (
+                <label key={kind} style={{ color: inks[kind] }}>
+                  <input
+                    type="checkbox"
+                    checked={kinds.has(kind)}
+                    onChange={() =>
+                      setKinds((previous) => {
+                        const next = new Set(previous);
+                        next.has(kind) ? next.delete(kind) : next.add(kind);
+                        return next;
+                      })
+                    }
+                  />
+                  {kind === "attack"
+                    ? "Attacks"
+                    : kind === "spell"
+                      ? "Spell effects"
+                      : "Unclassified"}
+                </label>
+              ))
+            )}
+            {!compact && !linkedHits && boomBassHits.size > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={onlyBoomBass}
+                  onChange={(event) => {
+                    setOnlyBoomBass(event.currentTarget.checked);
+                  }}
+                />
+                Boom and Bass only
+              </label>
+            )}
+            {!compact && !linkedHits && frozenHeartHits.size > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={onlyFrozenHeart}
+                  onChange={(event) => {
+                    setOnlyFrozenHeart(event.currentTarget.checked);
+                  }}
+                />
+                Frozen Heart active
+              </label>
+            )}
+            <span>
+              {number(visible.length)} {linkedHits ? "linked hit" : "instance"}
+              {visible.length === 1 ? "" : "s"} · {clock(windowRange.from)}–
+              {clock(windowRange.until)}
+            </span>
+            {!compact && (
+              <button
+                className="cast-quiet-button"
+                type="button"
+                aria-expanded={showAbilityDamage}
+                aria-controls={abilityDamageId}
+                onClick={() => setShowAbilityDamage((open) => !open)}
+              >
+                Ability damage
+              </button>
+            )}
+          </div>
+          <ActionTimeline
+            people={people}
+            visible={visible}
+            windowRange={windowRange}
+            duration={data.duration}
+            compact={compact}
+            eventLabel="damage instances"
+            onRangeChange={range ? undefined : setLocal}
+            renderEvent={(hit) => {
+              const boom = boomBassHits.get(hit.id);
+              const frozenHeart = frozenHeartHits.get(hit.id);
+              const timing = autoAttackStarts.get(hit.id);
+              const start = timing?.start;
+              const release = timing?.estimatedRelease;
+              return (
                 <div key={hit.id}>
                   {clock(hit.time)} · {name(hit.source)} → {name(hit.target)} · {number(hit.amount)}{" "}
                   damage
+                  <small>
+                    <ActionAbility
+                      champion={data.players.find((player) => player.id === hit.source)?.champion}
+                      effect={data.events[hit.id]?.[6] ?? undefined}
+                      fallback={hit.kind === "attack" ? "Basic attack" : "Unidentified hit"}
+                    />
+                  </small>
+                  {boom && (
+                    <small>
+                      The Boom and the Bass
+                      {boom.attackSpeedPercent &&
+                        ` · Observed attack speed ${boom.attackSpeedPercent[0]}% → ${boom.attackSpeedPercent[1]}% of base`}
+                    </small>
+                  )}
+                  {bigBrainBreaks.has(hit.id) && <small>Big Brain shield broke</small>}
+                  {boom?.estimatedWindupTicksSaved !== undefined && (
+                    <small>
+                      Estimated windup saved{" "}
+                      {number(Math.round((boom.estimatedWindupTicksSaved * 1000) / 30))} ms
+                    </small>
+                  )}
+                  {start !== undefined && start <= hit.time && (
+                    <small>
+                      Start to impact {number(Math.round((hit.time - start) * 1000))} ms
+                    </small>
+                  )}
+                  {start !== undefined && release !== undefined && (
+                    <small>
+                      Estimated windup {number(Math.round((release - start) * 1000))} ms · Estimated
+                      flight {number(Math.round((hit.time - release) * 1000))} ms
+                    </small>
+                  )}
+                  {frozenHeart && (
+                    <small>
+                      Frozen Heart active{" "}
+                      {start !== undefined &&
+                      frozenHeart.auraStart !== undefined &&
+                      frozenHeart.auraStart < start
+                        ? "from start to impact"
+                        : "at impact"}{" "}
+                      · {name(frozenHeart.itemOwnerId)}
+                    </small>
+                  )}
+                  {frozenHeart?.estimatedWindupTicksAdded !== undefined && (
+                    <small>
+                      Estimated Frozen Heart windup delay{" "}
+                      {number(Math.round((frozenHeart.estimatedWindupTicksAdded * 1000) / 30))} ms
+                    </small>
+                  )}
                 </div>
-              ))}
-              {hover.bucket.hits.length > 8 && <small>Zoom in to separate these instances.</small>}
+              );
+            }}
+          />
+          {!compact && (
+            <div id={abilityDamageId} hidden={!showAbilityDamage}>
+              {showAbilityDamage && (
+                <AbilityDamage
+                  events={data.events}
+                  augmentDamage={data.augmentDamage}
+                  itemDamage={data.itemDamage}
+                  indices={visible.map((hit) => hit.id)}
+                  players={people}
+                />
+              )}
             </div>
           )}
-        </div>
-      </div>
-      {people.length === 0 && <p>Select a player to see their timeline.</p>}
+          {people.length === 0 && <p>Select a player to see their timeline.</p>}
+        </>
+      )}
     </section>
   );
 }

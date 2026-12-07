@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Effect } from "effect";
 import { useEffect, useState } from "react";
 import { useUiStore } from "../app/store";
 import {
@@ -52,11 +53,21 @@ export function useMatch(matchId: string) {
   const revision = query.data?.revision;
   useEffect(() => {
     if (!revision || observed?.id !== matchId || observed.revision === revision) return;
-    void client.invalidateQueries({ queryKey: matchKey(matchId) }).then(() => {
-      const updated = client.getQueryData<MatchData>(matchKey(matchId));
-      if (updated && updated.revision !== revision)
-        useUiStore.getState().notify("Analysis updated · You’re viewing the latest results");
-    });
+    const controller = new AbortController();
+    Effect.runFork(
+      Effect.tryPromise(() => client.invalidateQueries({ queryKey: matchKey(matchId) })).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            const updated = client.getQueryData<MatchData>(matchKey(matchId));
+            if (updated && updated.revision !== revision)
+              useUiStore.getState().notify("Analysis updated · You’re viewing the latest results");
+          }),
+        ),
+        Effect.ignore,
+      ),
+      { signal: controller.signal },
+    );
+    return () => controller.abort();
   }, [client, matchId, observed, revision]);
   return query;
 }
