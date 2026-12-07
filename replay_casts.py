@@ -81,14 +81,18 @@ from replay_cooldowns import (
     KARTHUS_REQUIEM,
     MAD_SCIENTIST,
     MYSTIC_PUNCH,
+    RECURSION,
+    RECURSION_PROFILES,
     ULTIMATE_REVOLUTION,
     ULTIMATE_REVOLUTION_COOLDOWN,
+    VLADIMIR_E_CHARGE,
     death_defied_windows,
     decode_cooldown,
     link_thresh_hook_refunds,
     observed_axiom_cooldowns,
     observed_mad_scientist_forms,
     observed_mystic_punch_refunds,
+    observed_recursion_cooldowns,
     revolution_cooldown_windows,
 )
 from replay_item_trackers import decode_item_add, extract_replay_item_trackers
@@ -729,6 +733,7 @@ def _cast_rows(
     roster,
     *,
     collect_cooldowns=False,
+    recursion_players=(),
     awakening_players=(),
     mystic_punch_players=(),
     item_loadouts=(),
@@ -780,6 +785,7 @@ def _cast_rows(
     buff_packets = set()
     buff_snapshots = set()
     cooldown_packets = defaultdict(list)
+    skill_choices = defaultdict(set)
     attribute_packets = []
     quest_packets = []
     attack_starts = defaultdict(set)
@@ -965,6 +971,7 @@ def _cast_rows(
                     or collect_periodic_items
                     or collect_stormsurge
                     or collect_cooldowns
+                    or recursion_players
                 )
             )
             or (
@@ -988,7 +995,15 @@ def _cast_rows(
         if (elixir_owners or collect_knights_vow) and kind == 2 and packet in (631, 838):
             buff_snapshots.add((time, packet, sender, payload))
         if (
-            (collect_cooldowns or awakening_players or mystic_punch_players)
+            recursion_players
+            and kind == 1
+            and packet == 677
+            and time >= 0
+            and 2 <= len(payload) <= 4
+        ):
+            skill_choices[sender].add((time, payload))
+        if (
+            (collect_cooldowns or awakening_players or mystic_punch_players or recursion_players)
             and kind == 1
             and packet == COOLDOWN_PACKET
             and time >= 0
@@ -1430,6 +1445,29 @@ def _cast_rows(
         if collect_knights_vow or collect_stormsurge
         else {},
         native_wooglet,
+        {
+            owner: [
+                (time, *reading[1:])
+                for time, payload in cooldown_packets.get(sender, ())
+                if (reading := decode_cooldown(payload)) and reading[0] == 2
+            ]
+            for sender, owner in owners.items()
+            if owner in recursion_players
+        },
+        {
+            owner: sorted(skill_choices[sender])
+            for sender, owner in owners.items()
+            if owner in recursion_players
+        },
+        {
+            (owner, round(time * REPLAY_TICKS_PER_SECOND))
+            for time, added, owner, _, effect, source in buff_events
+            if added
+            and owner == source
+            and owner in recursion_players
+            and owner not in failed_targets
+            and effect == VLADIMIR_E_CHARGE
+        },
     )
     target_ids = {sender & 255: owner for sender, owner in owners.items()}
     if len(target_ids) != len(owners):
@@ -2877,6 +2915,13 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
             else set()
         )
         combat_players = set(attacks) | {target for hits in attacks.values() for _, target in hits}
+        recursion_champions = {
+            owner for owner, _, champion, _ in roster if champion in RECURSION_PROFILES
+        }
+        recursion_players = {
+            row["participantId"] for row in acquisitions if row["augmentId"] == RECURSION
+        } & recursion_champions
+        combat_players.update(recursion_players)
         muramana_owners = {
             row["id"]
             for row in (document["summary"].get("details") or {}).get("players", ())
@@ -3025,6 +3070,7 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
             digest,
             roster,
             collect_cooldowns=collect_cooldowns,
+            recursion_players=tuple(sorted(recursion_players)),
             mystic_punch_players=tuple(
                 sorted(
                     {
@@ -3139,6 +3185,9 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
         paired_en_passant,
         native_damage_types,
         native_wooglet,
+        recursion_timers,
+        recursion_choices,
+        recursion_charge_frames,
     ) = observations
     duration = document["summary"]["durationSeconds"]
     muramana_awe = []
@@ -3513,6 +3562,15 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
         ),
         "mysticPunchRefunds": observed_mystic_punch_refunds(
             document, acquisitions, mystic_cooldowns, non_champion_damage
+        ),
+        "recursionCooldowns": observed_recursion_cooldowns(
+            document,
+            acquisitions,
+            recursion_timers,
+            recursion_choices,
+            recursion_charge_frames,
+            combat,
+            casts,
         ),
         "arcaneAxiom": observed_axiom_cooldowns(
             document,

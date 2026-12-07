@@ -290,6 +290,20 @@ export function assetStatistics(
       detail: "Pyke’s passive converts bonus health into attack damage.",
     });
   }
+  if (kind === "augments" && id === 1068) {
+    for (const ability of ["Lacerate", "Ethereal Chains", "Tides of Blood"]) {
+      const casts = data.casts?.recursionCooldowns?.filter(
+        (entry) =>
+          entry.participantId === participantId && entry.ability === ability && within(entry.time),
+      );
+      if (!casts?.length) continue;
+      total({
+        label: `Estimated ${ability} cooldown saved`,
+        value: `${casts.reduce((sum, entry) => sum + entry.seconds, 0).toFixed(2)}s`,
+        detail: `${number(casts.length)} matched casts · Nominal cooldown reduction`,
+      });
+    }
+  }
   const recordedDamage = metrics.some(
     (metric) => metric.kind === "damage-dealt" && metric.value !== null,
   );

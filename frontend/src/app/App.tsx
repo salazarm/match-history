@@ -10,8 +10,9 @@ import {
   useState,
 } from "react";
 import { Link, Route, Routes, useLocation, useParams } from "react-router";
-import { reportError, requestAnalysis } from "../api/client";
+import { reportError } from "../api/client";
 import { useImportEvents, useMatch } from "../api/resources";
+import { queueAnalysis } from "../api/workflows";
 import { ProgressIndicator } from "../components/ProgressIndicator";
 import { Toasts } from "../components/Toasts";
 import { MatchIdSchema } from "../domain/model";
@@ -124,16 +125,9 @@ function MatchPage({ id }: { id: string }) {
   };
   const analyze = () => {
     Effect.runFork(
-      requestAnalysis(id).pipe(
-        Effect.tap(() =>
-          Effect.sync(() =>
-            useUiStore.getState().setProgress(id, {
-              status: "queued",
-              message: "Queued for analysis",
-              requestedAt: Date.now() / 1000,
-              elapsedSeconds: 0,
-            }),
-          ),
+      queueAnalysis(id).pipe(
+        Effect.tap((progress) =>
+          Effect.sync(() => useUiStore.getState().setProgress(id, progress)),
         ),
         Effect.catch((error) => Effect.sync(() => useUiStore.getState().notify(error.message))),
       ),

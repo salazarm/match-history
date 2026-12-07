@@ -1,7 +1,11 @@
+import { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { getMatch, playSavedReplay, streamEvents } from "./client";
+import { historyQuery, matchQuery, statsQuery } from "./queries";
+import { ApiTransport } from "./transport";
+import { refreshHistory } from "./workflows";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -88,4 +92,42 @@ it("propagates query cancellation to the in-flight request", async () => {
   controller.abort();
   await rejected;
   expect(abort).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["BackendUnavailable", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ["MalformedJson", () => Promise.resolve(new Response("<html>"))],
+  ["InvalidResponse", () => Promise.resolve(Response.json({ status: "unknown" }))],
+  ["HttpRejection", () => Promise.resolve(new Response("<html>", { status: 503 }))],
+])("distinguishes %s using an injected transport", async (tag, transport) => {
+  const launch = playSavedReplay("NA1_123").pipe(Effect.provideService(ApiTransport, transport));
+  await expect(Effect.runPromise(launch)).rejects.toMatchObject({ _tag: tag });
+});
+
+it("marks history and the changed match's cached data stale after a successful sync", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const history = historyQuery.queryKey;
+  const changed = matchQuery("NA1_1").queryKey;
+  const stats = statsQuery("NA1_1", "old").queryKey;
+  const unchanged = matchQuery("NA1_2").queryKey;
+  for (const key of [history, changed, stats, unchanged]) {
+    client.setQueryData<unknown>(key, { cached: true });
+  }
+
+  const summary = await Effect.runPromise(
+    refreshHistory(client).pipe(
+      Effect.provideService(ApiTransport, async () =>
+        Response.json({
+          addedIds: ["NA1_3"],
+          changedIds: ["NA1_1"],
+        }),
+      ),
+    ),
+  );
+
+  expect(summary).toEqual({ added: 1, changed: 1 });
+  for (const key of [history, changed, stats]) {
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  }
+  expect(client.getQueryState(unchanged)?.isInvalidated).toBe(false);
 });

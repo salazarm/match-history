@@ -55,7 +55,6 @@ vi.mock("../../api/resources", () => ({
     refetch: vi.fn(async () => ({ data: fixture })),
   }),
   useCatalog: () => ({ data: undefined }),
-  matchKey: (id: string) => ["match", id],
 }));
 vi.mock("../../api/assets", () => ({ warmMatch: vi.fn() }));
 vi.mock("../../api/client", () => ({

@@ -11,7 +11,7 @@ import {
   requestPositions,
   streamEvents,
 } from "../api/client";
-import { matchKey } from "../api/resources";
+import { matchKey } from "../api/queries";
 import {
   AdvancedStatsSchema,
   CatalogSchema,

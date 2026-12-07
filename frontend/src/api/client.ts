@@ -8,26 +8,59 @@ import {
   PositionsSchema,
 } from "../domain/model";
 
+import {
+  ApiTransport,
+  BackendUnavailable,
+  HttpRejection,
+  InvalidResponse,
+  MalformedJson,
+} from "./transport";
+
 const ErrorResponse = z.object({ error: z.string() });
 
 function request<T>(path: string, schema: z.ZodType<T>, options: RequestInit = {}) {
   return Effect.gen(function* () {
-    const { response, payload } = yield* Effect.tryPromise({
-      try: async (interruption) => {
-        const response = await fetch(path, { cache: "no-store", ...options, signal: interruption });
-        const payload: unknown = await response.json();
-        return { response, payload };
+    const fetch = yield* ApiTransport;
+    const { response, decoded } = yield* Effect.tryPromise({
+      try: async (signal) => {
+        const response = await fetch(path, { cache: "no-store", ...options, signal });
+        try {
+          const payload: unknown = await response.json();
+          return { response, decoded: { ok: true, payload } as const };
+        } catch (cause) {
+          return { response, decoded: { ok: false, cause } as const };
+        }
       },
-      catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      catch: (cause) =>
+        new BackendUnavailable({
+          path,
+          cause,
+          message: "Could not connect to Match History.",
+        }),
     });
     if (!response.ok) {
-      const error = ErrorResponse.safeParse(payload);
-      return yield* Effect.fail(
-        new Error(error.success ? error.data.error : `Request failed (${response.status})`),
-      );
+      const error = ErrorResponse.safeParse(decoded.ok ? decoded.payload : undefined);
+      return yield* new HttpRejection({
+        path,
+        status: response.status,
+        message: error.success ? error.data.error : `Request failed (${response.status})`,
+      });
     }
-    const result = schema.safeParse(payload);
-    return result.success ? result.data : yield* Effect.fail(result.error);
+    if (!decoded.ok) {
+      return yield* new MalformedJson({
+        path,
+        cause: decoded.cause,
+        message: "Match History returned malformed JSON.",
+      });
+    }
+    const result = schema.safeParse(decoded.payload);
+    return result.success
+      ? result.data
+      : yield* new InvalidResponse({
+          path,
+          cause: result.error,
+          message: "Match History returned an unexpected response.",
+        });
   });
 }
 export const getHistory = (signal?: AbortSignal) =>
@@ -74,18 +107,20 @@ export const syncHistory = () =>
 export function reportError(error: unknown, phase: string) {
   const message = error instanceof Error ? error.message : String(error);
   Effect.runFork(
-    Effect.tryPromise((signal) =>
-      fetch("/api/diagnostics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "react-error",
-          phase,
-          message,
-          stack: error instanceof Error ? error.stack : undefined,
+    Effect.flatMap(ApiTransport, (fetch) =>
+      Effect.tryPromise((signal) =>
+        fetch("/api/diagnostics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "react-error",
+            phase,
+            message,
+            stack: error instanceof Error ? error.stack : undefined,
+          }),
+          signal,
         }),
-        signal,
-      }),
+      ),
     ).pipe(Effect.ignore),
   );
 }
@@ -127,6 +162,7 @@ export async function streamEvents<T>(
   signal: AbortSignal,
 ): Promise<void> {
   const listen = Effect.gen(function* () {
+    const fetch = yield* ApiTransport;
     const response = yield* Effect.tryPromise({
       try: (interruption) => fetch(path, { cache: "no-store", signal: interruption }),
       catch: (error) => error,

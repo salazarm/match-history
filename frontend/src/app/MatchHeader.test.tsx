@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { playSavedReplay } from "../api/client";
+import { HttpRejection } from "../api/transport";
 import { MatchDataSchema } from "../domain/model";
 import { MatchHeader } from "./MatchHeader";
 import { useUiStore } from "./store";
@@ -154,7 +155,13 @@ it("plays only on explicit click, shows a pending state, and reports the accepte
 });
 it("shows League playback failures without navigating or losing match metadata", async () => {
   vi.mocked(playSavedReplay).mockReturnValue(
-    Effect.fail(new Error("Close the current game before opening a replay.")),
+    Effect.fail(
+      new HttpRejection({
+        path: "/play",
+        status: 409,
+        message: "Close the current game before opening a replay.",
+      }),
+    ),
   );
   renderPlaybackHeader();
   fireEvent.click(screen.getByRole("button", { name: "Play replay" }));

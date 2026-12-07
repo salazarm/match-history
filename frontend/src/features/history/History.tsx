@@ -4,13 +4,14 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Link } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { warmMatch } from "../../api/assets";
-import { getMatch, requestAnalysis, syncHistory } from "../../api/client";
-import { matchKey, useCatalog, useHistory } from "../../api/resources";
+import { matchQuery } from "../../api/queries";
+import { useCatalog, useHistory } from "../../api/resources";
+import { queueAnalysis, refreshHistory } from "../../api/workflows";
 import { useUiStore } from "../../app/store";
 import { Portrait } from "../../components/Portrait";
 import { ProgressIndicator } from "../../components/ProgressIndicator";
 import { clock, dateLabel, modeLabel, number, patchLabel } from "../../domain/format";
-import type { HistoryRow, MatchData } from "../../domain/model";
+import type { HistoryRow } from "../../domain/model";
 import "./history.css";
 
 export type HistoryFilters = {
@@ -54,7 +55,7 @@ function AnalyzeButton({ matchId }: { matchId: string }) {
       onClick={() => {
         setPending(true);
         Effect.runFork(
-          requestAnalysis(matchId).pipe(
+          queueAnalysis(matchId).pipe(
             Effect.tap(() => Effect.sync(() => notify("Download and analysis queued"))),
             Effect.catch((error) => Effect.sync(() => notify(error.message))),
             Effect.ensuring(Effect.sync(() => setPending(false))),
@@ -204,15 +205,9 @@ export function History() {
           Effect.suspend(() => {
             if (warmed.current.has(id)) return Effect.void;
             warmed.current.add(id);
-            return Effect.tryPromise(() =>
-              client.prefetchQuery({
-                queryKey: matchKey(id),
-                queryFn: ({ signal }) => getMatch(id, signal),
-                staleTime: Infinity,
-              }),
-            ).pipe(
+            return Effect.tryPromise(() => client.prefetchQuery(matchQuery(id))).pipe(
               Effect.flatMap(() => {
-                const data = client.getQueryData<MatchData>(matchKey(id));
+                const data = client.getQueryData(matchQuery(id).queryKey);
                 if (data && catalog.data) return warmMatch(data, catalog.data);
                 return Effect.sync(() => {
                   warmed.current.delete(id);
@@ -294,13 +289,8 @@ export function History() {
         notify(message);
       });
     Effect.runFork(
-      syncHistory().pipe(
-        Effect.flatMap((result) =>
-          Effect.tryPromise(() => query.refetch()).pipe(Effect.as(result)),
-        ),
-        Effect.flatMap((result) => {
-          const added = result.addedIds?.length || 0;
-          const changed = result.changedIds?.length || 0;
+      refreshHistory(client).pipe(
+        Effect.flatMap(({ added, changed }) => {
           return showFeedback(
             added || changed
               ? `History updated · ${added} new ${added === 1 ? "game" : "games"} · ${changed} refreshed`

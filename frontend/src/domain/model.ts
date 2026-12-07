@@ -363,6 +363,16 @@ export const MatchDataSchema = z.object({
           }),
         )
         .optional(),
+      recursionCooldowns: z
+        .array(
+          z.object({
+            participantId: z.number().int().positive(),
+            time: finite.nonnegative(),
+            seconds: finite.positive(),
+            ability: z.enum(["Lacerate", "Ethereal Chains", "Tides of Blood"]),
+          }),
+        )
+        .optional(),
       arcaneAxiom: z
         .array(
           z.object({

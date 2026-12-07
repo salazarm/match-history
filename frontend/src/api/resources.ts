@@ -2,37 +2,23 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import { useEffect, useState } from "react";
 import { useUiStore } from "../app/store";
+import { type AdvancedStats, ImportEventSchema, MatchEventSchema } from "../domain/model";
+import { streamEvents } from "./client";
 import {
-  type AdvancedStats,
-  ImportEventSchema,
-  type MatchData,
-  MatchEventSchema,
-} from "../domain/model";
-import { getAdvancedStats, getCatalog, getHistory, getMatch, streamEvents } from "./client";
+  catalogQuery,
+  historyQuery,
+  invalidateHistory,
+  invalidateMatch,
+  matchQuery,
+  statsQuery,
+} from "./queries";
 
-export const matchKey = (id: string) => ["match", id];
-export function useCatalog() {
-  return useQuery({
-    queryKey: ["catalog"],
-    queryFn: ({ signal }) => getCatalog(signal),
-    staleTime: Infinity,
-  });
-}
-export function useHistory() {
-  return useQuery({
-    queryKey: ["history"],
-    queryFn: ({ signal }) => getHistory(signal),
-    staleTime: Infinity,
-  });
-}
+export const useCatalog = () => useQuery(catalogQuery);
+export const useHistory = () => useQuery(historyQuery);
 export function useMatch(matchId: string) {
   const client = useQueryClient();
   const [observed, setObserved] = useState<{ id: string; revision: string } | null>(null);
-  const query = useQuery({
-    queryKey: matchKey(matchId),
-    queryFn: ({ signal }) => getMatch(matchId, signal),
-    staleTime: Infinity,
-  });
+  const query = useQuery(matchQuery(matchId));
   useEffect(() => {
     const controller = new AbortController();
     void streamEvents(
@@ -55,10 +41,10 @@ export function useMatch(matchId: string) {
     if (!revision || observed?.id !== matchId || observed.revision === revision) return;
     const controller = new AbortController();
     Effect.runFork(
-      Effect.tryPromise(() => client.invalidateQueries({ queryKey: matchKey(matchId) })).pipe(
+      invalidateMatch(client, matchId, "active").pipe(
         Effect.tap(() =>
           Effect.sync(() => {
-            const updated = client.getQueryData<MatchData>(matchKey(matchId));
+            const updated = client.getQueryData(matchQuery(matchId).queryKey);
             if (updated && updated.revision !== revision)
               useUiStore.getState().notify("Analysis updated · You’re viewing the latest results");
           }),
@@ -73,11 +59,9 @@ export function useMatch(matchId: string) {
 }
 export function useMatchStats(matchId: string, initial?: AdvancedStats, revision?: string) {
   const query = useQuery({
-    queryKey: ["stats", matchId, revision ?? "unversioned"],
-    queryFn: ({ signal }) => getAdvancedStats(matchId, signal),
+    ...statsQuery(matchId, revision),
     enabled: false,
     initialData: initial,
-    staleTime: Infinity,
   });
   return {
     data: query.data,
@@ -101,11 +85,11 @@ export function useImportEvents() {
           const previous = useUiStore.getState().progress[id];
           useUiStore.getState().setProgress(id, progress);
           if (progress.status === "ready" && previous?.status !== "ready")
-            void client.invalidateQueries({ queryKey: matchKey(id), refetchType: "none" });
+            Effect.runFork(invalidateMatch(client, id, "none").pipe(Effect.ignore));
         }
         if (revision !== event.indexRevision) {
           revision = event.indexRevision;
-          void client.invalidateQueries({ queryKey: ["history"] });
+          Effect.runFork(invalidateHistory(client).pipe(Effect.ignore));
         }
       },
       controller.signal,

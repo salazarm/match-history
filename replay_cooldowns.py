@@ -16,7 +16,107 @@ from replay_attributes import stable_attribute
 COOLDOWN_PACKET = 591
 ARCANE_AXIOM = 3118
 MYSTIC_PUNCH = 1058
+RECURSION = 1068
 AXIOM_ARC_ITEMS = {6696, 226696}
+RECURSION_PROFILES = {
+    "Ambessa": ("Lacerate", "AmbessaE", (13, 12, 11, 10, 9), 0, 0),
+    "Leblanc": ("Ethereal Chains", "LeblancEMissile", (14, 13.25, 12.5, 11.75, 11), 8, 18),
+    "Vladimir": ("Tides of Blood", None, (13, 11, 9, 7, 5), 0, 0),
+}
+VLADIMIR_E_CHARGE = 0x07B05DA5
+
+
+def observed_recursion_cooldowns(
+    document, acquisitions, timers, native_choices, charge_frames, combat, casts
+):
+    if not timers or document["damage"].get("validation", {}).get("status") != "passed":
+        return []
+    upgrades = defaultdict(set)
+    for event in (document["summary"].get("details") or {}).get("events", ()):
+        if event.get("skillSlot") == 3 and event["participantId"] in timers:
+            upgrades[event["participantId"]].add(event["time"])
+    cast_times = defaultdict(list)
+    for cast in casts:
+        cast_times[cast["participantId"], round(cast["time"] * 30)].append(cast["time"])
+    impacts = defaultdict(set)
+    for hit in document["damage"]["events"]:
+        if hit["source"] in timers and hit.get("relation") == "enemy" and hit["amount"] > 0:
+            impacts[hit["source"], hit.get("effectName")].add(round(hit["time"] * 30))
+    champions = {player["id"]: player["champion"] for player in document["summary"]["participants"]}
+    result = []
+    for owner, frames in timers.items():
+        champion = champions[owner]
+        ability, effect, base_by_rank, windup, travel = RECURSION_PROFILES[champion]
+        picks = [row for row in acquisitions if row["participantId"] == owner]
+        starts = {row["firstObservedAt"] for row in picks if row["augmentId"] == RECURSION}
+        ranks = sorted({round(time * 30) for time in upgrades[owner]})
+        if not ranks and champion in ("Leblanc", "Vladimir"):
+            choices = native_choices.get(owner, ())
+            if any(payload[0] >> 4 == 0xE for _, payload in choices):
+                continue
+            ranks = sorted({round(time * 30) for time, payload in choices if payload[0] >> 4 == 6})
+        if len(starts) != 1 or not ranks or len(ranks) > len(base_by_rank):
+            continue
+        if champion == "Ambessa" and len(ranks) != 5:
+            continue
+        acquired = next(iter(starts))
+        replaced = min(
+            (
+                row["firstObservedAt"]
+                for row in picks
+                if row["augmentId"] in PANDORA_IDS and row["firstObservedAt"] >= acquired
+            ),
+            default=math.inf,
+        )
+        haste = combat.get((owner, "abilityHaste"), ())
+        grants = [
+            after_time
+            for (before_time, before), (after_time, after) in zip(haste, haste[1:])
+            if abs(after_time - acquired) <= 0.15
+            and after_time - before_time <= 65
+            and before is not None
+            and after is not None
+            and abs(after - before - 60) <= 0.05
+        ]
+        if len(grants) != 1:
+            continue
+        by_tick = defaultdict(set)
+        for time, remaining, nominal in frames:
+            if (
+                max(acquired, grants[0]) < time < replaced
+                and 0 < nominal
+                and abs(remaining - nominal) <= 0.06
+            ):
+                by_tick[round(time * 30)].add((time, nominal))
+        impact_ticks = impacts[owner, effect]
+        for tick, readings in by_tick.items():
+            frame = owner, tick - windup
+            confirmed = (
+                (owner, tick) in charge_frames
+                if effect is None
+                else any(tick <= impact <= tick + travel for impact in impact_ticks)
+            )
+            if len(readings) != 1 or len(cast_times[frame]) != 1 or not confirmed:
+                continue
+            time, nominal = next(iter(readings))
+            rank = bisect_left(ranks, tick - windup)
+            current = stable_attribute(combat, owner, "abilityHaste", time)
+            if not rank or current is None or current < 60:
+                continue
+            base = base_by_rank[rank - 1]
+            modeled = base * 100 / (100 + current)
+            if abs(nominal - modeled) <= 0.025:
+                result.append(
+                    {
+                        "participantId": owner,
+                        "time": time,
+                        "ability": ability,
+                        "seconds": base * 100 / (100 + current - 60) - modeled,
+                    }
+                )
+    return sorted(result, key=lambda row: row["time"])
+
+
 # These ultimates and co-augments were checked against observed slot-3
 # cooldown advances. Recasts and takedown-triggered haste need separate checks.
 VERIFIED_CO_AUGMENTS = {

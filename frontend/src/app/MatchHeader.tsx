@@ -2,10 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Effect } from "effect";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { getMatch, playSavedReplay } from "../api/client";
-import { matchKey } from "../api/resources";
+import { matchQuery } from "../api/queries";
+import { launchReplay } from "../api/workflows";
 import { clock, dateLabel, modeLabel, patchLabel } from "../domain/format";
-import type { MatchData } from "../domain/model";
 import { useUiStore } from "./store";
 
 export function MatchHeader() {
@@ -14,9 +13,8 @@ export function MatchHeader() {
   const location = useLocation();
   const match = location.pathname.match(/^\/matches\/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})\.html$/),
     id = match?.[1];
-  const query = useQuery<MatchData>({
-    queryKey: matchKey(id ?? ""),
-    queryFn: ({ signal }) => getMatch(id ?? "", signal),
+  const query = useQuery({
+    ...matchQuery(id ?? ""),
     enabled: false,
   });
   const data = query.data;
@@ -88,8 +86,8 @@ export function MatchHeader() {
               if (!id || playing) return;
               setPlaying(true);
               Effect.runFork(
-                playSavedReplay(id).pipe(
-                  Effect.tap((result) => Effect.sync(() => notify(result.message))),
+                launchReplay(id).pipe(
+                  Effect.tap((message) => Effect.sync(() => notify(message))),
                   Effect.catch((error) => Effect.sync(() => notify(error.message))),
                   Effect.ensuring(Effect.sync(() => setPlaying(false))),
                 ),
