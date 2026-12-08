@@ -27,6 +27,8 @@ Detailed replay stats depend on the game build and what the replay recorded.
 
 Pyke’s augments are ordered by acquisition. Dive Bomber stays visible with its replacement time and its stats from before the swap.
 
+![Pandora’s Box tooltip showing the three augments granted to Pyke: Dashing, Blade Waltz, and Goliath](docs/screenshots/pandora-augments-granted.webp)
+
 ![Match History scoreboard with a Heartsteel tooltip showing 2,400 health from Weapon of Destiny and 6,138 total item health](docs/screenshots/heartsteel.webp)
 
 [Damage over time](docs/screenshots/damage-over-time.webp) · [Kill map](docs/screenshots/kill-map.webp) · [Advanced statistics](docs/screenshots/advanced-statistics.webp) · [Augment tooltip](docs/screenshots/weapon-of-destiny.webp)

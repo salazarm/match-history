@@ -1687,7 +1687,14 @@ export function AssetIcon({
     <>
       <div className="mo-tooltip-heading">
         {icon && !failed && <img src={icon} alt="" />}
-        <strong>{name}</strong>
+        <div>
+          <strong>{name}</strong>
+          {replacement && (
+            <div className="mo-tooltip-replaced">
+              Replaced by {replacementName} at {clock(replacement.time)}
+            </div>
+          )}
+        </div>
       </div>
       {entry?.description && <p>{entry.description}</p>}
       {sticker && (
@@ -1707,11 +1714,6 @@ export function AssetIcon({
         </p>
       )}
       {acquisition && <p>First observed in replay at {clock(acquisition.firstObservedAt)}</p>}
-      {replacement && (
-        <p>
-          Replaced by {replacementName} at {clock(replacement.time)}
-        </p>
-      )}
       {grantsAugments && (
         <section aria-label="Augments received">
           <strong>Augments received</strong>
