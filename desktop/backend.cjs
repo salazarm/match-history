@@ -42,7 +42,7 @@ async function ensureBackend(root, { port = 8766, timeoutMs = 180000, signal } =
   const log = fs.openSync(logPath, "a");
   let child;
   try {
-    child = spawn(python, [path.join(root, "server.py"), "--port", String(port)], {
+    child = spawn(python, ["-m", "rift_review.server", "--port", String(port)], {
       cwd: root,
       windowsHide: true,
       stdio: ["ignore", log, log],

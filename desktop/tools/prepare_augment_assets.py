@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from client_history import ClientHistory  # noqa: E402 — standalone tool bootstraps repository imports.
-from runtime_paths import league_lockfile  # noqa: E402 — standalone tool bootstraps repository imports.
+from rift_review.league.client_history import ClientHistory  # noqa: E402 — standalone tool bootstraps repository imports.
+from rift_review.runtime_paths import league_lockfile  # noqa: E402 — standalone tool bootstraps repository imports.
 
 
 def prepare():

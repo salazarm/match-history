@@ -9,15 +9,15 @@ Match History is a free Windows app for reviewing your scoreboard, fights, and s
 
 ## What you can see beyond the League client scoreboard
 
-| Feature | What you can review |
-| --- | --- |
-| **Item stats** | See what an item contributed. Heartsteel can show stack health, Weapon of Destiny health, and total item health in the same tooltip. |
-| **Augment stats** | See recorded counters and replay-derived gains, including which item Weapon of Destiny upgraded and what stats it granted. |
-| **Damage over time** | Follow cumulative damage, damage by interval, or individual hits. Filter by team or champion and inspect eliminations alongside the graph. |
-| **Kill map** | See where kills happened, filter the map to part of the match, and inspect individual events. |
+| Feature                 | What you can review                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Item stats**          | See what an item contributed. Heartsteel can show stack health, Weapon of Destiny health, and total item health in the same tooltip.                    |
+| **Augment stats**       | See recorded counters and replay-derived gains, including which item Weapon of Destiny upgraded and what stats it granted.                              |
+| **Damage over time**    | Follow cumulative damage, damage by interval, or individual hits. Filter by team or champion and inspect eliminations alongside the graph.              |
+| **Kill map**            | See where kills happened, filter the map to part of the match, and inspect individual events.                                                           |
 | **Advanced statistics** | Compare team K/D/A, champion damage, healing, shielding, gold, and other match stats. Scrub the overview back to see the scoreboard at a recorded time. |
-| **Local match history** | Browse saved matches offline. The app keeps a local replay archive and can reprocess it as analysis improves. |
-| **Open source** | Inspect the source and build the app yourself. The project source is available under the [MIT License](LICENSE). |
+| **Local match history** | Browse saved matches offline. The app keeps a local replay archive and can reprocess it as analysis improves.                                           |
+| **Open source**         | Inspect the source and build the app yourself. The project source is available under the [MIT License](LICENSE).                                        |
 
 Detailed replay stats depend on the game build and what the replay recorded.
 
@@ -59,8 +59,8 @@ available as an override.
 With the app closed, backend maintenance commands can reprocess local files:
 
 ```powershell
-python backfill_local.py --root "<library folder>"
-python backfill_augment_trackers.py --root "<library folder>"
+python -m rift_review.maintenance.backfill_local --root "<library folder>"
+python -m rift_review.maintenance.backfill_augment_trackers --root "<library folder>"
 ```
 
 These explicit commands use retained local replay data. They do not enable historical

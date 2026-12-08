@@ -20,7 +20,16 @@ EXCLUDED = {
     ".venv",
     "work",
 }
-SOURCE_DIRS = ("frontend", "desktop", "assets", "fixtures", "docs", ".github", ".vscode")
+SOURCE_DIRS = (
+    "frontend",
+    "desktop",
+    "assets",
+    "rift_review",
+    "tests",
+    "docs",
+    ".github",
+    ".vscode",
+)
 
 
 def source_files():
@@ -30,7 +39,7 @@ def source_files():
         if p.is_file()
         and (
             p.suffix in {".py", ".json", ".yaml", ".yml", ".toml", ".txt", ".md", ".cjs"}
-            or p.name in {".editorconfig", ".gitattributes", ".gitignore"}
+            or p.name in {".editorconfig", ".gitattributes", ".gitignore", "LICENSE"}
         )
     }
     for name in SOURCE_DIRS:

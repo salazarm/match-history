@@ -249,7 +249,7 @@ def inventory(definitions, lookup, metadata):
 
 def replay_witnesses(library, metadata, maximum):
     sys.path.insert(0, str(ROOT))
-    import replay_augment_trackers as trackers
+    import rift_review.replay.replay_augment_trackers as trackers
 
     library = Path(library).resolve()
     expected = {

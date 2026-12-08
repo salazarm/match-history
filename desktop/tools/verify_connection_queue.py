@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from server import Handler, ReplayHTTPServer  # noqa: E402 — standalone tool bootstraps repository imports.
+from rift_review.server import Handler, ReplayHTTPServer  # noqa: E402 — standalone tool bootstraps repository imports.
 
 
 def serve():

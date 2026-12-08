@@ -12,7 +12,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEST = ROOT / "desktop/build/backend"
 PYTHON_VERSION = "3.14.10"
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
-MODULES = "match_updates advanced_stats adapters augment_damage augment_stat_bonuses augment_trackers backfill_augment_trackers replay_augment_trackers replay_quests replay_attributes backend backfill_local client_history damage_16_16 damage_counters damage_current damage_generated_js damage_origin damage_validation diagnostics import_current_damage import_requests ks library match_details postgame_capture match_data replay_appearance replay_acquisition replay_auto_attacks replay_boom_bass replay_casts replay_cooldowns replay_item_trackers replay_items replay_playback runtime_paths server skin_art spikes".split()
 
 
 def prepare_portraits():
@@ -41,26 +40,18 @@ def prepare_portraits():
 
 
 def public_files():
-    files = [ROOT / (name + ".py") for name in MODULES] + list(ROOT.glob("packet*.py"))
-    files += [
-        ROOT / name
-        for name in [
-            "THIRD_PARTY_NOTICES.md",
-            "decode_legacy.cjs",
-            "decode_16_16.cjs",
-            "decode_tagged_damage.cjs",
-        ]
-    ]
+    package = ROOT / "rift_review"
+    files = list(package.glob("*.py"))
+    for folder in ("analysis", "league", "maintenance", "replay", "replay/packets", "storage"):
+        files += list((package / folder).glob("*.py"))
+    files += list((package / "replay").glob("decode_*.cjs"))
+    files += list((package / "replay/packets/assets").glob("packet*.json"))
+    files += [ROOT / "LICENSE", ROOT / "THIRD_PARTY_NOTICES.md"]
     renderer = ROOT / "renderer"
     if not (renderer / "index.html").is_file():
         raise ValueError("Run pnpm build before preparing the desktop bundle")
     files += [p for p in renderer.rglob("*") if p.is_file()]
     assets = ROOT / "assets"
-    import re
-
-    files += [
-        p for p in assets.glob("packet*.json") if re.fullmatch(r"packet\d+-\d+\.\d+\.json", p.name)
-    ]
     files += [
         assets / name
         for name in [
@@ -197,12 +188,12 @@ def audit(event, args):
         if isinstance(path, (str, bytes)) and not (inside(path, root) or inside(path, system)):
             raise RuntimeError("Bundled startup attempted to read outside the runtime")
 sys.addaudithook(audit)
-names = ("server", "replay_item_trackers", "replay_augment_trackers", "replay_attributes", "replay_quests", "augment_stat_bonuses", "replay_playback")
+names = ("rift_review.server", "rift_review.replay.replay_item_trackers", "rift_review.replay.replay_augment_trackers", "rift_review.replay.replay_attributes", "rift_review.replay.replay_quests", "rift_review.analysis.augment_stat_bonuses", "rift_review.league.replay_playback")
 for name in names:
     module = importlib.import_module(name)
     if not inside(module.__file__, root):
         raise RuntimeError("Startup module resolved outside the runtime: " + name)
-print(json.dumps({"modules": list(names), "readerRevision": sys.modules["replay_augment_trackers"].REVISION}))
+print(json.dumps({"modules": list(names), "readerRevision": sys.modules["rift_review.replay.replay_augment_trackers"].REVISION}))
 """
     result = subprocess.run(
         [str(destination / "python/python.exe"), "-I", "-B", "-c", script],
