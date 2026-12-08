@@ -1,5 +1,4 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router";
 import { z } from "zod";
 
 const LeagueInstallationSchema = z.object({ directory: z.string().nullable() });
@@ -99,8 +98,6 @@ export function Settings() {
 
   return (
     <section className="settings-page">
-      <Link to="/history.html">Back to match history</Link>
-      <h2>Settings</h2>
       {error && <p role="alert">{error}</p>}
       {!bridge && <p>Open the desktop app to change settings.</p>}
       {bridge && !settings && !error && <p role="status">Loading settings…</p>}

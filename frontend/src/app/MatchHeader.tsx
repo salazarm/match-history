@@ -13,6 +13,8 @@ export function MatchHeader() {
   const location = useLocation();
   const match = location.pathname.match(/^\/matches\/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})\.html$/),
     id = match?.[1];
+  const settingsPage = location.pathname === "/settings.html";
+  const showBack = Boolean(id) || settingsPage;
   const query = useQuery({
     ...matchQuery(id ?? ""),
     enabled: false,
@@ -32,18 +34,18 @@ export function MatchHeader() {
       <Link
         className="app-emblem"
         to="/history.html"
-        aria-label={id ? "Back to match history" : "Match history"}
+        aria-label={showBack ? "Back to match history" : "Match history"}
       >
         <img
-          src={id ? "/assets/back-arrow.svg" : "/assets/app-icon.svg"}
+          src={showBack ? "/assets/back-arrow.svg" : "/assets/app-icon.svg"}
           width="76"
           height="76"
           alt=""
         />
-        {id && <span>HISTORY</span>}
+        {showBack && <span>HISTORY</span>}
       </Link>
       <div className="app-heading">
-        <h1>{id ? "MATCH ANALYSIS" : "MATCH HISTORY"}</h1>
+        <h1>{settingsPage ? "Settings" : id ? "MATCH ANALYSIS" : "MATCH HISTORY"}</h1>
         {id && (
           <p
             className={

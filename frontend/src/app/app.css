@@ -152,8 +152,11 @@ small {
 }
 
 .desktop-title-settings {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
   margin-inline-start: auto;
-  padding: 5px 10px;
   color: var(--gold);
   text-decoration: none;
   -webkit-app-region: no-drag;
