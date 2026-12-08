@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.league.match_details import (
+from match_history.league.match_details import (
     merge_details,
     normalize_details,
     normalize_footer_details,

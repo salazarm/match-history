@@ -12,7 +12,7 @@ Two candidates were compared: Overview plus nested Analysis, and flat task navig
 
 ## Coverage
 
-| League review feature                    | Rift Review behavior                                                                                  | Limits                                                                                                                   |
+| League review feature                    | Match History behavior                                                                                | Limits                                                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Results, dates, duration, patch and mode | Compact history rows, perspective-based outcome, search, pagination and optional outcome/mode filters | Unknown modes retain queue ID; self identity must be known for perspective                                               |
 | Recent-history refresh                   | Incremental client sync, visible checked/added/refreshed/pending feedback                             | First launch establishes baseline; no automatic historical backfill                                                      |

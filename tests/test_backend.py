@@ -2,7 +2,7 @@ import copy
 import unittest
 import urllib.request
 
-from rift_review.storage.backend import SafeRedirect, normalize_timeline
+from match_history.storage.backend import SafeRedirect, normalize_timeline
 
 
 def fixture():

@@ -10,7 +10,7 @@ async function health(origin, root) {
     if (!response.ok) return false;
     const status = await response.json();
     return (
-      status.service === "rift-review" &&
+      status.service === "match-history" &&
       status.ready === true &&
       path.resolve(status.root).toLowerCase() === path.resolve(root).toLowerCase()
     );
@@ -42,14 +42,14 @@ async function ensureBackend(root, { port = 8766, timeoutMs = 180000, signal } =
   const log = fs.openSync(logPath, "a");
   let child;
   try {
-    child = spawn(python, ["-m", "rift_review.server", "--port", String(port)], {
+    child = spawn(python, ["-m", "match_history.server", "--port", String(port)], {
       cwd: root,
       windowsHide: true,
       stdio: ["ignore", log, log],
       env: {
         ...process.env,
         ...(fs.existsSync(embeddedPython)
-          ? { RIFT_PACKAGED: "1", RIFT_STATE_DIR: path.join(root, "state") }
+          ? { MATCH_HISTORY_PACKAGED: "1", MATCH_HISTORY_STATE_DIR: path.join(root, "state") }
           : {}),
         ...(process.versions.electron
           ? { REPLAY_NODE: process.execPath, ELECTRON_RUN_AS_NODE: "1" }

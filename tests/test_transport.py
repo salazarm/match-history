@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rift_review.replay.adapters import iter_blocks
+from match_history.replay.adapters import iter_blocks
 
 
 class TransportTests(unittest.TestCase):

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import rift_review.league.client_history as client_history
+import match_history.league.client_history as client_history
 
 
 class ClientHistoryTests(unittest.TestCase):

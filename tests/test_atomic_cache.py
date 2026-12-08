@@ -4,7 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from rift_review.storage.library import _atomic_json
+from match_history.storage.library import _atomic_json
 
 
 class AtomicCacheTests(unittest.TestCase):

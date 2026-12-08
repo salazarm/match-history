@@ -1,6 +1,28 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+function profileDirectory(appData) {
+  const profile = path.resolve(appData, "Match History");
+  const legacy = path.resolve(appData, "Rift Review");
+  if (!fs.existsSync(profile) && fs.existsSync(legacy)) {
+    try {
+      fs.renameSync(legacy, profile);
+    } catch (error) {
+      if (["EACCES", "EPERM", "EBUSY", "EEXIST", "ENOTEMPTY"].includes(error.code)) {
+        return legacy;
+      }
+      if (error.code !== "ENOENT" || !fs.existsSync(profile)) throw error;
+    }
+  }
+  if (
+    fs.existsSync(path.join(legacy, "library")) &&
+    !fs.existsSync(path.join(profile, "library"))
+  ) {
+    return legacy;
+  }
+  fs.mkdirSync(profile, { recursive: true });
+  return profile;
+}
 function prepareRuntime(resources, userData) {
   const source = path.join(resources, "backend");
   const root = path.join(userData, "library");
@@ -9,7 +31,7 @@ function prepareRuntime(resources, userData) {
   fs.mkdirSync(root, { recursive: true });
   if (!fs.existsSync(marker) || fs.readFileSync(marker, "utf8") !== manifest) {
     const next = JSON.parse(manifest);
-    if (next.schema !== "rift-runtime/v1" || !next.files || typeof next.files !== "object")
+    if (next.schema !== "match-history-runtime/v1" || !next.files || typeof next.files !== "object")
       throw new Error("Invalid bundled runtime manifest");
     let previous = null;
     if (fs.existsSync(marker)) {
@@ -47,4 +69,4 @@ function prepareRuntime(resources, userData) {
     );
   return root;
 }
-module.exports = { prepareRuntime };
+module.exports = { prepareRuntime, profileDirectory };

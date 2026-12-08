@@ -9,7 +9,7 @@ Read `CONTRIBUTING.md` and `docs/architecture.md` before changing ownership boun
 - Validate external payloads in the API/domain boundary and derive TypeScript types from schemas. Keep components typed and use exhaustive variants.
 - TanStack Query owns server data. Zustand owns local view preferences through narrow selectors; avoid duplicating server data or subscribing whole screens to progress.
 - Use server-pushed completion events. Progress changes should update the bounded progress widget, not reload the document.
-- Keep replay decoding in rift_review/replay and generated packet readers in rift_review/replay/packets. Keep runtime paths and portable packaging in sync when moving modules.
+- Keep replay decoding in match_history/replay and generated packet readers in match_history/replay/packets. Keep runtime paths and portable packaging in sync when moving modules.
 - Publish normalized match data only through `library.publish_match()` and preserve atomic cache replacement.
 
 ## Data and assets

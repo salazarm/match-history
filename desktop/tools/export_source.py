@@ -24,7 +24,7 @@ SOURCE_DIRS = (
     "frontend",
     "desktop",
     "assets",
-    "rift_review",
+    "match_history",
     "tests",
     "docs",
     ".github",

@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.replay.replay_item_trackers as trackers
-from rift_review.replay.replay_augment_trackers import decode_tooltip_updates
+import match_history.replay.replay_item_trackers as trackers
+from match_history.replay.replay_augment_trackers import decode_tooltip_updates
 
 
 class ReplayItemTrackerTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class ReplayItemTrackerTests(unittest.TestCase):
             maps[packet][payload] = value
             packets.append((1, 1, time, packet, 0 if packet == 817 else self.entity, payload))
         with (
-            patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)),
+            patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)),
             patch.object(trackers, "_footer_identity_order", return_value=[1]),
             patch.object(
                 trackers, "decode_item_add", side_effect=lambda payload: maps[840][payload]

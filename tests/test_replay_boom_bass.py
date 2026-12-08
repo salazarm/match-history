@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.replay.replay_boom_bass import CHARGE, MOVE_SPEED, linked_boom_bass_hits
+from match_history.replay.replay_boom_bass import CHARGE, MOVE_SPEED, linked_boom_bass_hits
 
 
 class BoomBassTests(unittest.TestCase):

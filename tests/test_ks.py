@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.analysis.ks import analyze_ks
+from match_history.analysis.ks import analyze_ks
 
 
 def fixture():

@@ -9,7 +9,7 @@ and serves the same renderer through the `match-history://` application protocol
 It starts a Python backend when needed and never owns a service it merely attaches to.
 
 Python owns League client access, replay acquisition, build-specific decoding,
-normalized caches, and derived analysis. The Python package is rift_review.
+normalized caches, and derived analysis. The Python package is match_history.
 The source checkout and installed runtime use the same package layout. Assets and
 the local library resolve from the application root.
 
@@ -39,19 +39,19 @@ preformatted presentation tree.
 
 ## Repository boundaries
 
-| Location                 | Responsibility                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `frontend/`              | React renderer, validated API models, interaction state, UI tests, Vite build               |
-| `desktop/`               | Electron lifecycle, local resource protocol, backend process ownership, portable packaging  |
-| rift_review/analysis/    | Match statistics, damage attribution, and API match projections                             |
-| rift_review/league/      | League client, match details, replay acquisition and playback                               |
-| rift_review/replay/      | Replay readers and build-specific decoders, with generated readers and metadata in packets/ |
-| rift_review/storage/     | Library, atomic cache publication, import requests, and diagnostics                         |
-| rift_review/maintenance/ | Explicit import and backfill commands                                                       |
-| rift_review/server.py    | Loopback HTTP entry point                                                                   |
-| `assets/`                | Pinned catalogs, decoder metadata, fonts, icons, and artwork needed offline                 |
-| tests/                   | Python tests and anonymized protocol fixtures                                               |
-| `.github/workflows/`     | Pull-request checks and reproducible Windows release builds                                 |
+| Location                   | Responsibility                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| `frontend/`                | React renderer, validated API models, interaction state, UI tests, Vite build               |
+| `desktop/`                 | Electron lifecycle, local resource protocol, backend process ownership, portable packaging  |
+| match_history/analysis/    | Match statistics, damage attribution, and API match projections                             |
+| match_history/league/      | League client, match details, replay acquisition and playback                               |
+| match_history/replay/      | Replay readers and build-specific decoders, with generated readers and metadata in packets/ |
+| match_history/storage/     | Library, atomic cache publication, import requests, and diagnostics                         |
+| match_history/maintenance/ | Explicit import and backfill commands                                                       |
+| match_history/server.py    | Loopback HTTP entry point                                                                   |
+| `assets/`                  | Pinned catalogs, decoder metadata, fonts, icons, and artwork needed offline                 |
+| tests/                     | Python tests and anonymized protocol fixtures                                               |
+| `.github/workflows/`       | Pull-request checks and reproducible Windows release builds                                 |
 
 The pnpm workspace and root lockfile own JavaScript dependency resolution. Python
 runtime dependencies remain standard-library based; Ruff and the Riot metadata

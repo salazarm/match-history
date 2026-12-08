@@ -46,21 +46,21 @@ analysis updates preserve the current view.
 ## Your data
 
 Games, derived caches, and raw replay archives are stored under
-`%APPDATA%\Rift Review\library`. Existing saved games remain available offline.
+`%APPDATA%\Match History\library`. Existing saved games remain available offline. The app moves older profiles to this location on upgrade when the destination is available.
 Replay archives retain verified source checksums and can be reprocessed for new
 features without downloading the same game again.
 
 The executable contains no developer match history, replay files, or credentials.
 The loopback backend reads the running League client's authentication locally;
 credentials are not persisted in the app's library or sent to the renderer.
-Custom League installations are detected from Riot metadata, with `RIFT_LEAGUE_DIR`
+Custom League installations are detected from Riot metadata, with `MATCH_HISTORY_LEAGUE_DIR`
 available as an override.
 
 With the app closed, backend maintenance commands can reprocess local files:
 
 ```powershell
-python -m rift_review.maintenance.backfill_local --root "<library folder>"
-python -m rift_review.maintenance.backfill_augment_trackers --root "<library folder>"
+python -m match_history.maintenance.backfill_local --root "<library folder>"
+python -m match_history.maintenance.backfill_augment_trackers --root "<library folder>"
 ```
 
 These explicit commands use retained local replay data. They do not enable historical

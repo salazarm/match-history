@@ -4,13 +4,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rift_review.storage.library import ReplayLibrary, _atomic_json, publish_match
+from match_history.storage.library import ReplayLibrary, _atomic_json, publish_match
 from tests.test_library import write_replay
 
 
 class MatchPublicationTests(unittest.TestCase):
     def test_new_replay_import_caches_and_renders_recorded_counter_values(self):
-        from rift_review.analysis.match_data import match_data
+        from match_history.analysis.match_data import match_data
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -40,7 +40,7 @@ class MatchPublicationTests(unittest.TestCase):
                 ],
             }
             with patch(
-                "rift_review.replay.replay_augment_trackers.extract_replay_augment_trackers",
+                "match_history.replay.replay_augment_trackers.extract_replay_augment_trackers",
                 return_value=recorded,
             ) as extract:
                 library = ReplayLibrary(root / "output", [replays])

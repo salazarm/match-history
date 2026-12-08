@@ -9,8 +9,8 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.server as server
-from rift_review.league.replay_playback import ReplayPlaybackError, play_saved_replay
+import match_history.server as server
+from match_history.league.replay_playback import ReplayPlaybackError, play_saved_replay
 from tests.test_library import write_replay
 
 

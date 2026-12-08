@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.replay.replay_items import (
+from match_history.replay.replay_items import (
     FROZEN_HEART_AURA,
     HEARTSTEEL,
     KNIGHTS_VOW_DAMAGE,
@@ -399,7 +399,7 @@ class UnendingDespairTests(unittest.TestCase):
 
 class SunfireDamageTests(unittest.TestCase):
     def test_requires_two_targets_at_consecutive_formula_matching_pulses(self):
-        from rift_review.analysis.augment_stat_bonuses import CHAMPIONS
+        from match_history.analysis.augment_stat_bonuses import CHAMPIONS
 
         source = {"id": 1, "champion": "Alistar"}
         health = CHAMPIONS["Alistar"]["stats"]["hp"] + 1000

@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.replay.replay_cooldowns import (
+from match_history.replay.replay_cooldowns import (
     ULTIMATE_REVOLUTION_COOLDOWN,
     _karthus_cooldown_advances,
     _xerath_cooldown_records,

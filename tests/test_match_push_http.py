@@ -6,9 +6,9 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.analysis.match_data as match_data
-import rift_review.server as server
-from rift_review.storage.match_updates import published
+import match_history.analysis.match_data as match_data
+import match_history.server as server
+from match_history.storage.match_updates import published
 
 
 class PushHTTPTests(unittest.TestCase):

@@ -6,7 +6,7 @@
     "includes": [
       "**",
       "!assets",
-      "!rift_review/replay/packets/assets",
+      "!match_history/replay/packets/assets",
       "!desktop/build",
       "!desktop/dist",
       "!frontend/dist",

@@ -7,9 +7,9 @@ from queue import Empty
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from rift_review.replay.damage_current import SUPPORTED_BUILDS
-from rift_review.storage.import_requests import ImportRequests
-from rift_review.storage.match_updates import subscribe
+from match_history.replay.damage_current import SUPPORTED_BUILDS
+from match_history.storage.import_requests import ImportRequests
+from match_history.storage.match_updates import subscribe
 
 
 class ProgressTests(unittest.TestCase):
@@ -26,11 +26,11 @@ class ProgressTests(unittest.TestCase):
             "damageInstancesReady": False,
         }
         self.index = {"matches": [self.row]}
-        with patch("rift_review.storage.import_requests.time.time", return_value=100):
+        with patch("match_history.storage.import_requests.time.time", return_value=100):
             self.requests.enqueue("NA1_1")
 
     def report(self, now):
-        with patch("rift_review.storage.import_requests.time.time", return_value=now):
+        with patch("match_history.storage.import_requests.time.time", return_value=now):
             return self.requests.report(self.index, self.acquirer)["matches"]["NA1_1"]
 
     def test_measured_download_progress_gives_remaining_and_wait_does_not(self):
@@ -46,7 +46,7 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(value["estimateSource"], "download-progress")
         self.acquirer.state["active"] = None
         with patch(
-            "rift_review.storage.import_requests.league_lockfile",
+            "match_history.storage.import_requests.league_lockfile",
             return_value=Path(self.folder.name) / "missing",
         ):
             value = self.report(120)
@@ -68,10 +68,10 @@ class ProgressTests(unittest.TestCase):
         restored = ImportRequests(self.path)
         self.assertEqual(restored.timings, self.requests.timings)
         self.row["damageInstancesReady"] = False
-        with patch("rift_review.storage.import_requests.time.time", return_value=140):
+        with patch("match_history.storage.import_requests.time.time", return_value=140):
             self.requests.enqueue("NA1_1")
         self.report(140)
-        with patch("rift_review.storage.import_requests._atomic_json") as write:
+        with patch("match_history.storage.import_requests._atomic_json") as write:
             value = self.report(145)
             write.assert_not_called()
         self.assertEqual(value["estimatedRemainingSeconds"], 15)
@@ -121,7 +121,7 @@ class ProgressTests(unittest.TestCase):
             self.assertTrue(updates.get_nowait())
             self.assertEqual(self.requests.timings["analyzing"][0]["seconds"], 10)
         with patch(
-            "rift_review.storage.import_requests._read_json",
+            "match_history.storage.import_requests._read_json",
             side_effect=AssertionError("Unchanged cache must not be decoded again"),
         ):
             self.assertEqual(self.report(115)["status"], "ready")

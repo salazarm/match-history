@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from rift_review.analysis.spikes import analyze_spikes
+from match_history.analysis.spikes import analyze_spikes
 
 
 def match(events, *, damage_status="available"):

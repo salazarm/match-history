@@ -40,7 +40,7 @@ def prepare_portraits():
 
 
 def public_files():
-    package = ROOT / "rift_review"
+    package = ROOT / "match_history"
     files = list(package.glob("*.py"))
     for folder in ("analysis", "league", "maintenance", "replay", "replay/packets", "storage"):
         files += list((package / folder).glob("*.py"))
@@ -188,12 +188,12 @@ def audit(event, args):
         if isinstance(path, (str, bytes)) and not (inside(path, root) or inside(path, system)):
             raise RuntimeError("Bundled startup attempted to read outside the runtime")
 sys.addaudithook(audit)
-names = ("rift_review.server", "rift_review.replay.replay_item_trackers", "rift_review.replay.replay_augment_trackers", "rift_review.replay.replay_attributes", "rift_review.replay.replay_quests", "rift_review.analysis.augment_stat_bonuses", "rift_review.league.replay_playback")
+names = ("match_history.server", "match_history.replay.replay_item_trackers", "match_history.replay.replay_augment_trackers", "match_history.replay.replay_attributes", "match_history.replay.replay_quests", "match_history.analysis.augment_stat_bonuses", "match_history.league.replay_playback")
 for name in names:
     module = importlib.import_module(name)
     if not inside(module.__file__, root):
         raise RuntimeError("Startup module resolved outside the runtime: " + name)
-print(json.dumps({"modules": list(names), "readerRevision": sys.modules["rift_review.replay.replay_augment_trackers"].REVISION}))
+print(json.dumps({"modules": list(names), "readerRevision": sys.modules["match_history.replay.replay_augment_trackers"].REVISION}))
 """
     result = subprocess.run(
         [str(destination / "python/python.exe"), "-I", "-B", "-c", script],
@@ -243,7 +243,7 @@ def prepare():
             for part in pathlib.PurePosixPath(name).parts
         ) or name.endswith(".rofl"):
             raise ValueError("Private/runtime data in release: " + name)
-    manifest = {"schema": "rift-runtime/v1", "python": PYTHON_VERSION, "files": files}
+    manifest = {"schema": "match-history-runtime/v1", "python": PYTHON_VERSION, "files": files}
     (DEST / "runtime-manifest.json").write_text(
         json.dumps(manifest, sort_keys=True), encoding="utf8"
     )

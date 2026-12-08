@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.replay.replay_augment_trackers as trackers
+import match_history.replay.replay_augment_trackers as trackers
 
 
 class ReplayAugmentTrackerTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
             maps[packet][payload] = entry
             packets.append((kind, 1, time, packet, 0 if packet == 817 else self.entity, payload))
         with (
-            patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)),
+            patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)),
             patch.object(trackers, "_footer_identity_order", return_value=[1]),
             patch.object(
                 trackers, "decode_buff_add", side_effect=lambda payload, **kw: maps[631][payload]
@@ -150,7 +150,7 @@ class ReplayAugmentTrackerTests(unittest.TestCase):
         self.assertEqual(nested["provenance"]["transmuteGrants"], [])
 
     def test_quest_progress_has_real_source_and_owner_binding(self):
-        from rift_review.replay.replay_quests import PROFILE
+        from match_history.replay.replay_quests import PROFILE
 
         fixture = json.loads(
             (Path(__file__).parent / "fixtures/quest-progress-packets-16.23.json").read_text(

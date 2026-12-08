@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.analysis.augment_damage as augment_damage
+import match_history.analysis.augment_damage as augment_damage
 
 
 class AugmentAPScalingTests(unittest.TestCase):

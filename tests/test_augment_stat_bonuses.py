@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rift_review.analysis.augment_stat_bonuses import analyze_stat_bonuses
+from match_history.analysis.augment_stat_bonuses import analyze_stat_bonuses
 
 
 class StatBonusTests(unittest.TestCase):
@@ -129,7 +129,7 @@ class StatBonusTests(unittest.TestCase):
         )
 
     def test_renderer_projection_uses_validated_snapshot_cache(self):
-        from rift_review.analysis.match_data import match_data
+        from match_history.analysis.match_data import match_data
         from tests.test_match_snapshot import document
 
         doc = document()
@@ -147,7 +147,7 @@ class StatBonusTests(unittest.TestCase):
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(stats), encoding="utf8")
             with patch(
-                "rift_review.analysis.match_data.cache_champion_portrait", return_value=None
+                "match_history.analysis.match_data.cache_champion_portrait", return_value=None
             ):
                 projected = match_data(doc, root)
             self.assertAlmostEqual(

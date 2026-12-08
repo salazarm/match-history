@@ -9,16 +9,18 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import rift_review.server as server
-from rift_review.storage.import_requests import ImportRequests
-from rift_review.storage.library import ReplayLibrary
+import match_history.server as server
+from match_history.storage.import_requests import ImportRequests
+from match_history.storage.library import ReplayLibrary
 from tests.test_library import write_replay
 
 
 class IncrementalImportTests(unittest.TestCase):
     def setUp(self):
         state = Path(self.enterContext(tempfile.TemporaryDirectory())) / "state"
-        self.enterContext(patch("rift_review.storage.library.state_directory", return_value=state))
+        self.enterContext(
+            patch("match_history.storage.library.state_directory", return_value=state)
+        )
 
     def test_local_old_files_are_not_imported_and_cached_history_is_retained(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -88,7 +90,7 @@ class IncrementalImportTests(unittest.TestCase):
             try:
                 with (
                     patch.object(server, "HERE", root),
-                    patch.dict(server.os.environ, {"RIFT_PACKAGED": "1"}),
+                    patch.dict(server.os.environ, {"MATCH_HISTORY_PACKAGED": "1"}),
                 ):
                     url = f"http://127.0.0.1:{http.server_port}"
                     with urllib.request.urlopen(f"{url}/{row['href']}") as response:

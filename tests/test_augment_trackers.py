@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import rift_review.analysis.augment_trackers as augment_trackers
-import rift_review.maintenance.backfill_augment_trackers as backfill
+import match_history.analysis.augment_trackers as augment_trackers
+import match_history.maintenance.backfill_augment_trackers as backfill
 
 
 class TrackerTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class TrackerTests(unittest.TestCase):
             REVISION="rev1", extract_replay_augment_trackers=extract
         )
         patcher = patch.dict(
-            sys.modules, {"rift_review.replay.replay_augment_trackers": self.native}
+            sys.modules, {"match_history.replay.replay_augment_trackers": self.native}
         )
         patcher.start()
         self.addCleanup(patcher.stop)

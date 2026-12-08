@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from rift_review.storage.library import ReplayLibrary, read_replay_footer
+from match_history.storage.library import ReplayLibrary, read_replay_footer
 
 
 def write_replay(path, *, kills=3, build="16.23.841.8428", truncated=False, loadout=False):
@@ -49,7 +49,7 @@ class ReplayLibraryTests(unittest.TestCase):
     def test_local_loadout_backfill_preserves_replay_and_does_not_decode(self):
         from unittest.mock import Mock
 
-        from rift_review.storage.library import publish_match
+        from match_history.storage.library import publish_match
 
         original = self.replays / "NA1-1.rofl"
         write_replay(original, loadout=True)
@@ -76,7 +76,7 @@ class ReplayLibraryTests(unittest.TestCase):
         import copy
         from unittest.mock import patch
 
-        import rift_review.storage.library as module
+        import match_history.storage.library as module
 
         write_replay(self.replays / "NA1-1.rofl")
         library = self.library()

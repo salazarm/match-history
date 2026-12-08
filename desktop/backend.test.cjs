@@ -8,7 +8,7 @@ test("attaches only to this replay library and never stops an existing service",
   const root = process.cwd();
   const server = http.createServer((_request, response) => {
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ service: "rift-review", ready: true, root }));
+    response.end(JSON.stringify({ service: "match-history", ready: true, root }));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import rift_review.replay.replay_appearance as appearance
+import match_history.replay.replay_appearance as appearance
 
 
 class AppearanceTests(unittest.TestCase):

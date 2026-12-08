@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.replay.replay_casts import (
+from match_history.replay.replay_casts import (
     MARK_DAMAGE_HASH,
     PROJECTILE_ABILITIES,
     PROJECTILE_DESTROY_PACKET,

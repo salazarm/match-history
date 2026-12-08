@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import rift_review.replay.replay_appearance as replay_appearance
-from rift_review.league.match_details import remap_details
-from rift_review.storage.library import read_replay_footer
+import match_history.replay.replay_appearance as replay_appearance
+from match_history.league.match_details import remap_details
+from match_history.storage.library import read_replay_footer
 
 
 class AppearanceIntegrationTests(unittest.TestCase):

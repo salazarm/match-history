@@ -3,7 +3,7 @@ const { app, BrowserWindow, dialog, Menu, protocol, net } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { ensureBackend } = require("./backend.cjs");
-const { prepareRuntime } = require("./runtime.cjs");
+const { prepareRuntime, profileDirectory } = require("./runtime.cjs");
 const { createResourceHandler } = require("./protocol.cjs");
 protocol.registerSchemesAsPrivileged([
   {
@@ -27,9 +27,7 @@ const startup = new AbortController();
 app.setName("Match History");
 
 if (app.isPackaged) {
-  const profile = path.join(app.getPath("appData"), "Rift Review");
-  fs.mkdirSync(profile, { recursive: true });
-  app.setPath("userData", profile);
+  app.setPath("userData", profileDirectory(app.getPath("appData")));
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -133,7 +131,7 @@ else {
       await window.loadURL(
         "data:text/html;charset=utf-8," +
           encodeURIComponent(
-            '<!doctype html><title>Match History</title><body style="margin:0;background:#010a13;color:#c8aa6e;font:18px Georgia;display:grid;place-items:center;height:100vh">Opening your match history…</body>',
+            '<!doctype html><title>Match History</title><body style="margin:0;background:#010a13;color:#c8aa6e;font:18px Georgia;display:grid;place-items:center;height:100vh">Opening your match historyâ€¦</body>',
           ),
       );
       try {

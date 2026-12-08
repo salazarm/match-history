@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.replay.replay_auto_attacks import (
+from match_history.replay.replay_auto_attacks import (
     attack_start_candidates,
     linked_auto_attack_starts,
 )

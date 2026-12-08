@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rift_review.storage.diagnostics import append_event
+from match_history.storage.diagnostics import append_event
 
 
 class DiagnosticsTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class DiagnosticsTests(unittest.TestCase):
     def test_rotates_and_retains_bounded_history(self):
         with (
             tempfile.TemporaryDirectory() as root,
-            patch("rift_review.storage.diagnostics._LIMIT", 1),
+            patch("match_history.storage.diagnostics._LIMIT", 1),
         ):
             for i in range(8):
                 append_event(root, {"message": str(i)})

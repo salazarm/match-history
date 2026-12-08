@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.analysis.damage_validation import validate_damage_events
+from match_history.analysis.damage_validation import validate_damage_events
 
 
 class DamageValidationTests(unittest.TestCase):

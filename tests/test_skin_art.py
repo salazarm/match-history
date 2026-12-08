@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rift_review.league.match_details import normalize_details
-from rift_review.storage.skin_art import artwork_path
+from match_history.league.match_details import normalize_details
+from match_history.storage.skin_art import artwork_path
 
 
 class SkinArtworkTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class SkinArtworkTests(unittest.TestCase):
             ).encode()
             jpeg = b"\xff\xd8\xffexample\xff\xd9"
             with patch(
-                "rift_review.storage.skin_art._download", side_effect=[metadata, jpeg]
+                "match_history.storage.skin_art._download", side_effect=[metadata, jpeg]
             ) as download:
                 result = artwork_path(root, "Rumble", 34)
                 self.assertEqual(result.read_bytes(), jpeg)
@@ -45,7 +45,7 @@ class SkinArtworkTests(unittest.TestCase):
             ).encode()
             jpeg = b"\xff\xd8\xffexample\xff\xd9"
             with patch(
-                "rift_review.storage.skin_art._download", side_effect=[metadata, jpeg]
+                "match_history.storage.skin_art._download", side_effect=[metadata, jpeg]
             ) as download:
                 first = artwork_path(root, "Ahri", 103099)
                 self.assertEqual(first.read_bytes(), jpeg)
@@ -63,7 +63,7 @@ class SkinArtworkTests(unittest.TestCase):
                 json.dumps({"version": "16.23.1", "data": {"Ahri": {}}})
             )
             with patch(
-                "rift_review.storage.skin_art._download", return_value=b"not an image"
+                "match_history.storage.skin_art._download", return_value=b"not an image"
             ) as download:
                 with self.assertRaises(ValueError):
                     artwork_path(root, "Ahri", 0)

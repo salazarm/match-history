@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from queue import Empty
 
-from rift_review.storage.match_updates import published, subscribe
+from match_history.storage.match_updates import published, subscribe
 
 
 class PublicationTests(unittest.TestCase):

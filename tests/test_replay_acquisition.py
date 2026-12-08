@@ -4,7 +4,7 @@ import urllib.error
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from rift_review.league.replay_acquisition import ReplayAcquirer
+from match_history.league.replay_acquisition import ReplayAcquirer
 
 NOW = datetime(2026, 11, 28, 1, tzinfo=UTC)
 

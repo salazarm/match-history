@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rift_review.league.postgame_capture import PostgameCapture
+from match_history.league.postgame_capture import PostgameCapture
 
 
 class Client:

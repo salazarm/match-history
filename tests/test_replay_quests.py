@@ -2,7 +2,12 @@ import json
 import unittest
 from pathlib import Path
 
-from rift_review.replay.replay_quests import PROFILE, decode_delta, decode_snapshot, observe_quests
+from match_history.replay.replay_quests import (
+    PROFILE,
+    decode_delta,
+    decode_snapshot,
+    observe_quests,
+)
 
 QUEST = 0xE4164C81
 BUILD = "16.23.841.8428"

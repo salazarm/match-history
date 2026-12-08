@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rift_review.replay.replay_attributes import (
+from match_history.replay.replay_attributes import (
     P,
     _bonus_records,
     analyze_attributes,
@@ -18,7 +18,7 @@ class NativeAttributesTests(unittest.TestCase):
         full_health_group = struct.pack("<BIIBff", 32, 0x11223344, 3, 8, 835, 2500)
         sparse_health_group = struct.pack("<BIIBf", 32, 0x11223344, 2, 4, 2750)
         with patch(
-            "rift_review.replay.replay_attributes.decode_attribute_packet",
+            "match_history.replay.replay_attributes.decode_attribute_packet",
             side_effect=lambda value: value,
         ):
             result = combat_observations(
@@ -73,7 +73,7 @@ class NativeAttributesTests(unittest.TestCase):
             (1, 1, 10.0, 309, 0, bytes.fromhex(self.records[0]["payload"])),
             (1, 1, 12.0, 309, 0, bytes.fromhex(self.records[1]["payload"])),
         ]
-        with patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)):
+        with patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)):
             result = analyze_attributes("unused", P["builds"][-1], entities={0x11223344: 7})
         self.assertEqual(
             result["provenance"]["packetCounts"], {"packets": 2, "decoded": 2, "failed": 0}
@@ -90,7 +90,7 @@ class NativeAttributesTests(unittest.TestCase):
             (1, 1, 12.0, 309, 0, bytes.fromhex(self.records[1]["payload"])),
             (1, 1, 13.0, 309, 0, bytes.fromhex(self.records[2]["payload"])),
         ]
-        with patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)):
+        with patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)):
             result = analyze_attributes("unused", P["builds"][-1], entities={0x11223344: 7})
         self.assertEqual([row["time"] for row in result["observations"]], [10.0, 13.0])
         self.assertEqual(
@@ -104,10 +104,12 @@ class NativeAttributesTests(unittest.TestCase):
         )
         with (
             patch(
-                "rift_review.replay.adapters.iter_blocks",
+                "match_history.replay.adapters.iter_blocks",
                 return_value=iter([(1, 1, 10.0, 309, 0, b"unused")]),
             ),
-            patch("rift_review.replay.replay_attributes.decode_attribute_packet", return_value=raw),
+            patch(
+                "match_history.replay.replay_attributes.decode_attribute_packet", return_value=raw
+            ),
         ):
             result = analyze_attributes("unused", P["builds"][-1], entities={0x11223344: 7})
         self.assertEqual(len(result["observations"]), 1)
@@ -121,20 +123,20 @@ class NativeAttributesTests(unittest.TestCase):
             (1, 1, 12.0, 309, 0, bytes.fromhex(self.records[1]["payload"])),
             (2, 2, 10.0, 309, 0, bytes.fromhex(self.records[0]["payload"])),
         ]
-        with patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)):
+        with patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)):
             result = analyze_attributes("unused", P["builds"][-1], entities={0x11223344: 7})
         self.assertEqual([row["time"] for row in result["observations"]], [10.0, 12.0])
         self.assertEqual(result["observations"][-1]["values"]["bonusArmor"], 0.0)
 
     def test_a_single_observed_defense_does_not_create_a_pair(self):
         packets = [(1, 1, 12.0, 309, 0, bytes.fromhex(self.records[1]["payload"]))]
-        with patch("rift_review.replay.adapters.iter_blocks", return_value=iter(packets)):
+        with patch("match_history.replay.adapters.iter_blocks", return_value=iter(packets)):
             result = analyze_attributes("unused", P["builds"][-1], entities={0x11223344: 7})
         self.assertEqual(result["observations"], [])
 
     def test_unsupported_build_does_not_read_replay(self):
         with patch(
-            "rift_review.replay.adapters.iter_blocks", side_effect=AssertionError("must not read")
+            "match_history.replay.adapters.iter_blocks", side_effect=AssertionError("must not read")
         ):
             result = analyze_attributes("unused", "16.24.0.0", entities={0x11223344: 7})
         self.assertEqual(result["observations"], [])

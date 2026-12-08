@@ -1,5 +1,5 @@
 {
-  "appId": "app.riftreview.desktop",
+  "appId": "app.matchhistory.desktop",
   "productName": "Match History",
   "asar": true,
   "directories": {

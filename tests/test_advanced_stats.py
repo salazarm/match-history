@@ -1,6 +1,6 @@
 import unittest
 
-from rift_review.analysis.advanced_stats import normalize_stats
+from match_history.analysis.advanced_stats import normalize_stats
 
 
 class AdvancedStatsTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 import unittest
 
-from rift_review.analysis.damage_origin import PROFILE, classify, refresh_cached_origins
+from match_history.analysis.damage_origin import PROFILE, classify, refresh_cached_origins
 
 
 class DamageOriginTests(unittest.TestCase):
