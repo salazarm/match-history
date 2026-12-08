@@ -1,6 +1,6 @@
 {
   "name": "match-history",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "description": "League of Legends match history and replay analysis desktop application",
   "packageManager": "pnpm@11.25.0",

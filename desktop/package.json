@@ -1,6 +1,6 @@
 {
   "name": "match-history-desktop",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "description": "Match History desktop app for League of Legends match analysis",
   "main": "main.cjs",

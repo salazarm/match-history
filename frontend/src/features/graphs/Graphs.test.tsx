@@ -87,10 +87,13 @@ describe("graph observations", () => {
 describe("graph interactions", () => {
   it("defaults to one minute and toggles whole teams while retaining plain player lines", () => {
     const view = render(<Graphs data={data} />);
-    expect(
-      screen.getByRole("combobox", { name: "Damage interval" }).getAttribute("value") ||
-        useUiStore.getState().sessions[data.matchId]?.interval,
-    ).toBe(60);
+    expect(screen.queryByRole("combobox", { name: "Damage interval" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Damage per interval" }));
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Damage interval" }).value).toBe(
+      "60",
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Cumulative damage" }));
+    expect(screen.queryByRole("combobox", { name: "Damage interval" })).toBeNull();
     const paths = () => view.container.querySelectorAll(".damage-plot path");
     expect(paths()).toHaveLength(2);
     for (const path of paths()) {

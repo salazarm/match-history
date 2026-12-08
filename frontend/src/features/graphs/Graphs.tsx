@@ -373,9 +373,9 @@ const Readout = memo(function Readout({
                   <p>
                     {clock(event.time)} {killer?.summoner ?? "Environment"} → {victim?.summoner}
                   </p>
-                  {ks && (
+                  {ks && (ks.classification === "ks" || ks.contributions.length > 0) && (
                     <small>
-                      {ks.classification === "ks" ? "KS" : "No KS"} ·{" "}
+                      {ks.classification === "ks" && (ks.contributions.length ? "KS · " : "KS")}
                       {ks.contributions
                         .map(
                           (c) =>
@@ -482,21 +482,22 @@ export function Graphs({ data }: { data: MatchData }) {
             {label}
           </label>
         ))}
-        <label className="field-label">
-          Interval
-          <select
-            aria-label="Damage interval"
-            disabled={metric !== "interval"}
-            value={interval}
-            onChange={(event) => update({ interval: Number(event.target.value) })}
-          >
-            {[5, 10, 15, 30, 60, 120, 300].map((value) => (
-              <option key={value} value={value} disabled={value < data.sampleIntervalSeconds}>
-                {value < 60 ? `${value} seconds` : `${value / 60} minute${value > 60 ? "s" : ""}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        {metric === "interval" && (
+          <label className="field-label">
+            Interval
+            <select
+              aria-label="Damage interval"
+              value={interval}
+              onChange={(event) => update({ interval: Number(event.target.value) })}
+            >
+              {[5, 10, 15, 30, 60, 120, 300].map((value) => (
+                <option key={value} value={value} disabled={value < data.sampleIntervalSeconds}>
+                  {value < 60 ? `${value} seconds` : `${value / 60} minute${value > 60 ? "s" : ""}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {metric === "instances" && (
           <label className="field-label">
             Instance type
