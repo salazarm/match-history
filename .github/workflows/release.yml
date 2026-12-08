@@ -9,8 +9,6 @@ on:
         default: false
   push:
     tags: ["v*"]
-    branches: [main]
-    paths: ["desktop/package.json"]
 
 permissions:
   contents: read
@@ -21,7 +19,6 @@ concurrency:
 
 jobs:
   windows:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.event.head_commit.message == 'Release Match History v0.6.6'
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -68,7 +65,7 @@ jobs:
             desktop/dist/*.exe
             desktop/dist/SHA256SUMS.txt
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && (inputs.publish_release || github.event.head_commit.message == 'Release Match History v0.6.6'))
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.publish_release)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
