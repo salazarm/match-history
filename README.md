@@ -1,11 +1,12 @@
 # Match History
 
-See what your items and augments contributed after a League of Legends match.
-Match History is a free Windows app for reviewing your scoreboard, fights, and saved replays.
+Browse your League of Legends match history while you're in queue or loading into your next game.
+Match History runs in its own Windows window, so you can open saved matches, review fights,
+and see what your items and augments contributed while the League client is busy.
 
 **[Download Match History for Windows x64](https://github.com/salazarm/match-history/releases/latest)**
 
-![Match History scoreboard with a Heartsteel tooltip showing 2,400 health from Weapon of Destiny and 6,138 total item health](docs/screenshots/heartsteel.webp)
+![Match History index showing searchable saved games, both teams' scoreboards, and match details](docs/screenshots/match-history-index.webp)
 
 ## What you can see beyond the League client scoreboard
 
@@ -20,6 +21,8 @@ Match History is a free Windows app for reviewing your scoreboard, fights, and s
 | **Open source**         | Inspect the source and build the app yourself. The project source is available under the [MIT License](LICENSE).                                        |
 
 Detailed replay stats depend on the game build and what the replay recorded.
+
+![Match History scoreboard with a Heartsteel tooltip showing 2,400 health from Weapon of Destiny and 6,138 total item health](docs/screenshots/heartsteel.webp)
 
 [Damage over time](docs/screenshots/damage-over-time.webp) · [Kill map](docs/screenshots/kill-map.webp) · [Advanced statistics](docs/screenshots/advanced-statistics.webp) · [Augment tooltip](docs/screenshots/weapon-of-destiny.webp)
 
