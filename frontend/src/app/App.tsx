@@ -236,6 +236,8 @@ function MatchRoute() {
 export function App() {
   useImportEvents();
   const { pathname } = useLocation();
+  const desktopIndex =
+    window.matchHistoryTitleBar && (pathname === "/" || pathname === "/history.html");
   const previousMatch = useRef<string | null>(null);
   useEffect(() => {
     const route = /^\/matches\/(.+)\.html$/.exec(pathname);
@@ -248,10 +250,10 @@ export function App() {
   return (
     <ErrorBoundary>
       <DesktopTitleBar />
-      <div className="app-shell">
-        <MatchHeader />
+      <div className={desktopIndex ? "app-shell desktop-history-shell" : "app-shell"}>
+        {!desktopIndex && <MatchHeader />}
         <UpdateBanner />
-        <main className="app-main">
+        <main className="app-main" aria-label={desktopIndex ? "Match history" : undefined}>
           <Routes>
             <Route path="/" element={<History />} />
             <Route path="/history.html" element={<History />} />
