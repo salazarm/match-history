@@ -15,6 +15,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    environment: windows-release
     timeout-minutes: 30
     permissions:
       contents: write
@@ -38,13 +39,69 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
-      - run: pnpm build:desktop
       - name: Verify tag matches application version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $version = (Get-Content desktop/package.json | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag must match desktop/package.json version" }
+      - name: Prepare required Windows signing configuration
+        shell: pwsh
+        env:
+          SIGNING_PUBLISHER: ${{ vars.WINDOWS_SIGNING_PUBLISHER }}
+          SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          foreach ($name in 'SIGNING_PUBLISHER', 'SIGNING_ENDPOINT', 'SIGNING_ACCOUNT', 'SIGNING_PROFILE') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing Windows signing configuration: $name"
+            }
+          }
+          $config = Get-Content desktop/electron-builder.json -Raw | ConvertFrom-Json -AsHashtable
+          $config.forceCodeSigning = $true
+          $config.win.signExecutable = $true
+          $config.win.verifyUpdateCodeSignature = $true
+          $config.win.azureSignOptions = @{
+            publisherName = $env:SIGNING_PUBLISHER
+            endpoint = $env:SIGNING_ENDPOINT
+            codeSigningAccountName = $env:SIGNING_ACCOUNT
+            certificateProfileName = $env:SIGNING_PROFILE
+          }
+          $config | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $env:RUNNER_TEMP 'match-history-signing.json')
+      - run: pnpm build
+      - run: python desktop/tools/prepare_bundle.py
+      - name: Build and sign Windows artifacts
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          foreach ($name in 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing Azure signing credential: $name"
+            }
+          }
+          pnpm --dir desktop exec electron-builder --config (Join-Path $env:RUNNER_TEMP 'match-history-signing.json') --win --x64 --publish never
+      - name: Verify release signatures
+        shell: pwsh
+        env:
+          SIGNING_PUBLISHER: ${{ vars.WINDOWS_SIGNING_PUBLISHER }}
+        run: |
+          $version = (Get-Content desktop/package.json | ConvertFrom-Json).version
+          $executables = @(
+            "desktop/dist/win-unpacked/Match History.exe",
+            "desktop/dist/Match-History-Setup-$version-win-x64.exe",
+            "desktop/dist/Match-History-$version-win-x64.exe"
+          )
+          foreach ($file in $executables) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or
+                !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $env:SIGNING_PUBLISHER) {
+              throw "Invalid, untimestamped, or wrong-publisher signature on $file"
+            }
+          }
       - name: Verify Windows update feed
         shell: pwsh
         run: |
@@ -52,6 +109,11 @@ jobs:
           $installer = "Match-History-Setup-$version-win-x64.exe"
           $manifest = Get-Content desktop/dist/latest.yml -Raw
           if ($manifest -notmatch [regex]::Escape($installer)) { throw "Update feed is missing the installer" }
+          $hash = (Get-FileHash -LiteralPath "desktop/dist/$installer" -Algorithm SHA512).Hash
+          $encoded = [Convert]::ToBase64String([Convert]::FromHexString($hash))
+          if ($manifest -cnotmatch "(?m)^sha512: $([regex]::Escape($encoded))\s*$") {
+            throw "Update feed checksum does not match the signed installer"
+          }
           if (!(Test-Path -LiteralPath "desktop/dist/$installer.blockmap")) { throw "Update blockmap is missing" }
       - name: Checksums
         shell: pwsh

@@ -7,6 +7,7 @@
   },
   "files": [
     "main.cjs",
+    "authenticode.cjs",
     "backend.cjs",
     "runtime.cjs",
     "diagnostics.cjs",

@@ -2,6 +2,7 @@
 const { app, BrowserWindow, dialog, Menu, protocol, net, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const { authenticatedUpdater, signedPublisher } = require("./authenticode.cjs");
 const { activeProfile, configureSettings, readSettings } = require("./settings.cjs");
 const { configureUpdates } = require("./updates.cjs");
 const { ensureBackend } = require("./backend.cjs");
@@ -162,9 +163,17 @@ else {
           backend.stop();
           return;
         }
-        const updates = supportsUpdates
+        const updater = supportsUpdates
+          ? authenticatedUpdater(
+              require("electron-updater").NsisUpdater,
+              signedPublisher(app.getPath("exe")),
+            )
+          : null;
+        if (supportsUpdates && !updater)
+          record("updates-disabled", { message: "The installed app is not Authenticode-signed." });
+        const updates = updater
           ? configureUpdates({
-              updater: require("electron-updater").autoUpdater,
+              updater,
               window,
               ipcMain,
               profile: app.getPath("userData"),

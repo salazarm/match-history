@@ -90,5 +90,30 @@ portable executable under `desktop/dist`. The embedded Python runtime is downloa
 from Python's official distribution and checked against a pinned SHA-256 digest.
 
 A `v` tag matching `desktop/package.json` triggers the Windows release workflow.
-Checks run before release assets are published. Manual workflow runs produce a
-build artifact without creating a public release.
+The workflow requires timestamped Authenticode signatures on the desktop
+executable, the installer, and the portable executable. Manual workflow runs
+produce signed build artifacts without creating a public release.
+
+## Set up Windows release signing
+
+1. Create a Microsoft Artifact Signing account and a Public Trust certificate
+   profile. Give a dedicated Microsoft Entra application the certificate profile
+   signer role for that profile.
+2. Create the `windows-release` GitHub Actions environment. Restrict it to the
+   release branch and version tags. Store the Entra application credential as
+   the environment secret `AZURE_CLIENT_SECRET`.
+3. Add the environment variables below.
+
+   | Variable                    | Value                                                                          |
+   | --------------------------- | ------------------------------------------------------------------------------ |
+   | `AZURE_TENANT_ID`           | Microsoft Entra tenant ID                                                      |
+   | `AZURE_CLIENT_ID`           | Microsoft Entra application client ID                                          |
+   | `AZURE_SIGNING_ENDPOINT`    | Regional Artifact Signing endpoint                                             |
+   | `AZURE_SIGNING_ACCOUNT`     | Artifact Signing account name                                                  |
+   | `AZURE_SIGNING_PROFILE`     | Public Trust certificate profile name                                          |
+   | `WINDOWS_SIGNING_PUBLISHER` | Complete certificate subject as Windows reports it, including the `CN=` prefix |
+
+Run the Windows release workflow manually and install the signed build to test
+the update path before tagging. Users on the old unsigned build should install
+the first signed release manually. Keep the publisher subject stable across
+certificate renewals so signed installations can verify later releases.

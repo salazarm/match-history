@@ -38,6 +38,10 @@ function configureUpdates({ updater, window, ipcMain, profile, record }) {
     });
   });
   updater.on("update-downloaded", ({ version }) => {
+    if (!updater.isVerifiedInstaller()) {
+      failed(new Error("The downloaded update failed Windows signature verification."));
+      return;
+    }
     publish({ version, status: "ready" });
     if (installRequested) install();
   });
