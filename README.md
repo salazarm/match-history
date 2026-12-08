@@ -43,11 +43,10 @@ Pyke’s augments are ordered by acquisition. Dive Bomber stays visible with its
 
 ## Use the app
 
-For automatic updates on Windows x64, download and run **Match-History-Setup** under **Assets**.
-On first launch, choose whether to enable automatic updates. They are checked by default.
-The app shows available updates. Choose **Update now** to install one immediately.
-With automatic updates enabled, downloads run in the background and install on app close. If you already use the portable app, close it before running the installer.
-The installed app uses the same local match library.
+For Windows x64, download and run **Match-History-Setup** under **Assets**.
+When a new version is available, Match History links to GitHub Releases.
+Download and run the new installer to update. If the app is open, close it first.
+The installer preserves your local match library.
 
 The portable `Match-History-…-win-x64.exe` is also available. Download a newer copy to update the portable app.
 Python and Node are included where needed; you do not need to install development tools.
@@ -65,7 +64,7 @@ analysis updates preserve the current view.
 
 ## Settings and profiles
 
-Use **Settings** to change automatic updates, choose library and League installation folders,
+Use **Settings** to choose library and League installation folders
 and create separate profiles for multiple League accounts. Switch to the new profile, sign in
 to the corresponding League account, and choose **Connect signed-in League account** in Settings.
 Linked profiles pause imports if League is signed into a different account. Changing the active profile

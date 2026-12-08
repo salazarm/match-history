@@ -1,53 +1,45 @@
 const assert = require("node:assert/strict");
-const { EventEmitter } = require("node:events");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
 const { test } = require("node:test");
-const { configureUpdates } = require("./updates.cjs");
+const { availableVersion, configureUpdates } = require("./updates.cjs");
 
-test("first launch requests a preference, persists opt-out, and supports Update now", async (t) => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "match-history-update-"));
-  t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
-  const updater = new EventEmitter();
-  const states = [];
+const release = { tag_name: "v0.6.10", draft: false, prerelease: false };
+
+test("announces only a newer stable version", () => {
+  assert.equal(availableVersion(release, "0.6.4"), "0.6.10");
+  assert.equal(availableVersion(release, "0.6.10"), null);
+  assert.equal(availableVersion(release, "0.7.0"), null);
+  assert.equal(availableVersion({ ...release, draft: true }, "0.6.4"), null);
+  assert.equal(availableVersion({ ...release, prerelease: true }, "0.6.4"), null);
+  assert.equal(availableVersion({ ...release, tag_name: "v0.7.0-beta" }, "0.6.4"), null);
+});
+
+test("checks release metadata and opens only the fixed GitHub releases page", async () => {
+  const frame = { url: "match-history://app/history.html" };
+  const notices = [];
+  const sender = { mainFrame: frame, send: (_channel, state) => notices.push(state) };
   const handlers = new Map();
-  const frame = { url: "match-history://app/settings.html" };
-  const sender = {
-    mainFrame: frame,
-    send: (_channel, state) => states.push(state?.status ?? null),
-  };
-  let installs = 0;
-  updater.checkForUpdates = async () => updater.emit("update-available", { version: "0.6.4" });
-  updater.downloadUpdate = async () => updater.emit("update-downloaded", { version: "0.6.4" });
-  updater.quitAndInstall = () => installs++;
+  const opened = [];
+  let nonce = 0;
   const updates = configureUpdates({
-    updater,
-    profile,
+    version: "0.6.4",
     window: { webContents: sender, isDestroyed: () => false },
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
     record: () => {},
+    openExternal: (url) => opened.push(url),
+    request: async (url, options) => {
+      assert.equal(url, "https://api.github.com/repos/salazarm/match-history/releases/latest");
+      assert.equal(options.redirect, "error");
+      if (nonce++ === 0) throw new Error("offline");
+      return { ok: true, json: async () => ({ ...release, html_url: "https://example.org/" }) };
+    },
   });
-  updates.start();
-  assert.deepEqual(states, ["setup"]);
-  assert.equal(updater.autoInstallOnAppQuit, false);
-  states.length = 0;
-  updates.setAutomatic(false);
-  assert.deepEqual(states, [null, "available"]);
-  assert.equal(updater.autoInstallOnAppQuit, false);
-  assert.equal(
-    JSON.parse(fs.readFileSync(path.join(profile, "update-preferences.json"))).automatic,
-    false,
-  );
-  await handlers.get("updates:install")({ sender, senderFrame: { url: frame.url } });
-  assert.equal(installs, 0);
-  await handlers.get("updates:install")({ sender, senderFrame: frame });
-  assert.deepEqual(states, [null, "available", "downloading", "ready", "installing"]);
-  assert.equal(installs, 1);
-  updates.setAutomatic(true);
-  assert.equal(updater.autoInstallOnAppQuit, true);
-  assert.equal(
-    JSON.parse(fs.readFileSync(path.join(profile, "update-preferences.json"))).automatic,
-    true,
-  );
+  await updates.check();
+  assert.deepEqual(notices, []);
+  await updates.check();
+  assert.deepEqual(notices, [{ version: "0.6.10" }]);
+  handlers.get("updates:open-releases")({ sender, senderFrame: { url: frame.url } });
+  assert.deepEqual(opened, []);
+  handlers.get("updates:open-releases")({ sender, senderFrame: frame }, "https://example.org/");
+  assert.deepEqual(opened, ["https://github.com/salazarm/match-history/releases/latest"]);
+  assert.equal(handlers.has("updates:install"), false);
 });

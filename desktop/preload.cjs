@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("matchHistoryUpdates", {
   current: () => ipcRenderer.invoke("updates:current"),
-  install: () => ipcRenderer.invoke("updates:install"),
+  openReleases: () => ipcRenderer.invoke("updates:open-releases"),
   subscribe: (notify) => {
     const listener = (_event, state) => notify(state);
     ipcRenderer.on("updates:state", listener);

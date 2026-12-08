@@ -41,7 +41,7 @@ function acceptsSettingsRequest(event, window) {
   );
 }
 
-function configureSettings({ ipcMain, app, window, dialog, userData, updates, origin }) {
+function configureSettings({ ipcMain, app, window, dialog, userData, origin }) {
   const snapshot = () => {
     const settings = readSettings(userData);
     const profile = activeProfile(settings);
@@ -56,12 +56,10 @@ function configureSettings({ ipcMain, app, window, dialog, userData, updates, or
       ...settings,
       connected,
       customLibrary: profile.library !== defaultLibrary(userData, profile),
-      automatic: updates?.automatic() ?? null,
     };
   };
   const restartWith = (next) => {
     writeSettings(userData, next);
-    updates?.skipInstallOnRestart();
     const portable = process.env.PORTABLE_EXECUTABLE_FILE;
     app.relaunch(portable ? { execPath: portable } : undefined);
     app.quit();
@@ -90,9 +88,6 @@ function configureSettings({ ipcMain, app, window, dialog, userData, updates, or
         }
         break;
       }
-      case "automatic":
-        if (typeof request.value === "boolean" && updates) updates.setAutomatic(request.value);
-        break;
       case "create": {
         if (typeof request.name !== "string") break;
         const name = request.name.trim().slice(0, 60);

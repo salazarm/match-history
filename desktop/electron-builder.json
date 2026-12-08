@@ -41,12 +41,7 @@
   "portable": {
     "artifactName": "Match-History-${version}-win-x64.exe"
   },
-  "publish": {
-    "provider": "github",
-    "owner": "salazarm",
-    "repo": "match-history",
-    "releaseType": "release"
-  },
+  "publish": null,
   "compression": "normal",
   "nsis": {
     "artifactName": "Match-History-Setup-${version}-win-x64.exe",

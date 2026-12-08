@@ -16,8 +16,5 @@
   },
   "productName": "Match History",
   "author": "Match History contributors",
-  "license": "MIT",
-  "dependencies": {
-    "electron-updater": "^6.8.11"
-  }
+  "license": "MIT"
 }

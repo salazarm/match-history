@@ -599,30 +599,6 @@ small {
   margin-block: 6px;
 }
 
-.settings-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--cream);
-}
-
-.update-setup {
-  width: min(460px, calc(100% - 32px));
-  padding: 24px;
-  border: 1px solid var(--gold);
-  background: var(--panel);
-  color: inherit;
-}
-
-.update-setup::backdrop {
-  background: rgb(0 0 0 / 65%);
-}
-
-.update-setup button {
-  display: block;
-  margin: 20px 0 0 auto;
-}
-
 .settings-profile-form {
   display: flex;
   align-items: center;

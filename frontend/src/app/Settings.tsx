@@ -8,14 +8,12 @@ const SettingsSchema = z.object({
   profiles: z.array(
     z.object({ id: z.string(), name: z.string(), library: z.string(), league: z.string() }),
   ),
-  automatic: z.boolean().nullable(),
   connected: z.boolean(),
   customLibrary: z.boolean(),
 });
 
 type SettingsSnapshot = z.infer<typeof SettingsSchema>;
 type Change =
-  | { kind: "automatic"; value: boolean }
   | { kind: "create"; name: string }
   | { kind: "switch"; id: string }
   | { kind: "league" | "library" | "default-league" | "default-library" | "connect" };
@@ -103,21 +101,6 @@ export function Settings() {
       {bridge && !settings && !error && <p role="status">Loading settings…</p>}
       {settings && profile && (
         <fieldset disabled={busy}>
-          {settings.automatic !== null && (
-            <section>
-              <h3>Updates</h3>
-              <label className="settings-checkbox">
-                <input
-                  type="checkbox"
-                  checked={settings.automatic}
-                  onChange={(event) =>
-                    void change({ kind: "automatic", value: event.target.checked })
-                  }
-                />
-                Automatically download and install updates
-              </label>
-            </section>
-          )}
           <section>
             <h3>Profiles</h3>
             <p>

@@ -1,5 +1,5 @@
 "use strict";
-const { app, BrowserWindow, dialog, Menu, protocol, net, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, Menu, protocol, net, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { activeProfile, configureSettings, readSettings } = require("./settings.cjs");
@@ -28,8 +28,6 @@ let closing = false;
 const startup = new AbortController();
 app.setName("Match History");
 const customFrame = app.isPackaged && process.platform === "win32";
-const supportsUpdates =
-  app.isPackaged && process.platform === "win32" && !process.env.PORTABLE_EXECUTABLE_FILE;
 
 if (app.isPackaged) {
   app.setPath("userData", profileDirectory(app.getPath("appData")));
@@ -162,12 +160,12 @@ else {
           backend.stop();
           return;
         }
-        const updates = supportsUpdates
+        const updates = app.isPackaged
           ? configureUpdates({
-              updater: require("electron-updater").autoUpdater,
               window,
               ipcMain,
-              profile: app.getPath("userData"),
+              version: app.getVersion(),
+              openExternal: (url) => shell.openExternal(url),
               record,
             })
           : null;
@@ -178,7 +176,6 @@ else {
             window,
             dialog,
             userData,
-            updates,
             origin: backend.origin,
           });
         await window.loadURL("match-history://app/history.html");
