@@ -23,6 +23,10 @@ and see what your items and augments contributed while the League client is busy
 
 Detailed replay stats depend on the game build and what the replay recorded.
 
+![Pyke scoreboard showing augments in acquisition order and Dive Bomber marked as replaced by Pandora’s Box at 7:05](docs/screenshots/pandora-augment-history.webp)
+
+Pyke’s augments are ordered by acquisition. Dive Bomber stays visible with its replacement time and its stats from before the swap.
+
 ![Match History scoreboard with a Heartsteel tooltip showing 2,400 health from Weapon of Destiny and 6,138 total item health](docs/screenshots/heartsteel.webp)
 
 [Damage over time](docs/screenshots/damage-over-time.webp) · [Kill map](docs/screenshots/kill-map.webp) · [Advanced statistics](docs/screenshots/advanced-statistics.webp) · [Augment tooltip](docs/screenshots/weapon-of-destiny.webp)
