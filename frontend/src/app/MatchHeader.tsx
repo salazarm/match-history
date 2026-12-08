@@ -101,7 +101,7 @@ export function MatchHeader() {
           </button>
         </section>
       )}
-      {window.matchHistorySettings && (
+      {window.matchHistorySettings && !window.matchHistoryTitleBar && (
         <Link className="settings-link" to="/settings.html">
           Settings
         </Link>

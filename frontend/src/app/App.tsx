@@ -24,6 +24,7 @@ import { KillMap } from "../features/killmap/KillMap";
 import { Overview } from "../features/overview/Overview";
 import { Spikes } from "../features/spikes/Spikes";
 import { Stats } from "../features/stats/Stats";
+import { DesktopTitleBar } from "./DesktopTitleBar";
 import { MatchHeader } from "./MatchHeader";
 import { Settings } from "./Settings";
 import { type MatchTab, useUiStore } from "./store";
@@ -246,6 +247,7 @@ export function App() {
   }, [pathname]);
   return (
     <ErrorBoundary>
+      <DesktopTitleBar />
       <div className="app-shell">
         <MatchHeader />
         <UpdateBanner />

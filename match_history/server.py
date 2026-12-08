@@ -20,7 +20,7 @@ from match_history.league.postgame_capture import PostgameCapture
 from match_history.league.replay_acquisition import ReplayAcquirer
 from match_history.maintenance.import_current_damage import run as import_current_damage
 from match_history.replay.adapters import decode_replay
-from match_history.runtime_paths import APP_ROOT, state_directory
+from match_history.runtime_paths import APP_ROOT, league_installation_directory, state_directory
 from match_history.storage.backend import Backend, import_batch
 from match_history.storage.import_requests import ImportRequests
 from match_history.storage.library import ReplayLibrary, _read_json
@@ -307,6 +307,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         route = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlsplit(self.path).path))
+        if route == "/api/profile/league-installation":
+            return self.send_json(200, {"directory": league_installation_directory()})
         artwork = re.fullmatch(r"/api/artwork/([A-Za-z0-9]{1,40})/([0-9]{1,9})\.jpg", route)
         if artwork:
             from match_history.storage.skin_art import artwork_path

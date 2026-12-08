@@ -2,6 +2,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { z } from "zod";
 
+const LeagueInstallationSchema = z.object({ directory: z.string().nullable() });
+
 const SettingsSchema = z.object({
   active: z.string(),
   profiles: z.array(
@@ -31,6 +33,7 @@ declare global {
 export function Settings() {
   const bridge = window.matchHistorySettings;
   const [settings, setSettings] = useState<SettingsSnapshot>();
+  const [detectedLeague, setDetectedLeague] = useState<string | null>();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,8 +51,19 @@ export function Settings() {
         if (active) setError("Could not read settings.");
       },
     );
+    const controller = new AbortController();
+    void fetch("/api/profile/league-installation", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not detect League");
+        const result = LeagueInstallationSchema.parse(await response.json());
+        if (active) setDetectedLeague(result.directory);
+      })
+      .catch(() => {
+        if (active) setDetectedLeague(null);
+      });
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
@@ -166,7 +180,12 @@ export function Settings() {
             )}
             <p>Changing the location restarts the app. Files stay in their original folders.</p>
             <p>League installation</p>
-            <p className="settings-path">{profile.league || "Automatically detected"}</p>
+            <p className="settings-path">
+              {profile.league ||
+                (detectedLeague === undefined
+                  ? "Detecting…"
+                  : (detectedLeague ?? "League installation not found"))}
+            </p>
             <button type="button" onClick={() => void change({ kind: "league" })}>
               Choose League folder
             </button>
