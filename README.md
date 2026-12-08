@@ -23,6 +23,10 @@ and see what your items and augments contributed while the League client is busy
 
 Detailed replay stats depend on the game build and what the replay recorded.
 
+![Ultimate Awakening tooltip showing 10 activations, 131.6 seconds of basic ability haste uptime, and 2.8 seconds of basic cooldown cleared](docs/screenshots/ultimate-awakening.png)
+
+Match History uses replay data to show augment stats beyond what the League client displays. In this match, Leona activated Ultimate Awakening 10 times for 131.6 seconds of basic ability haste uptime. Two verified ability resets cleared 2.8 seconds of basic cooldowns, with partial replay coverage.
+
 ![Pyke scoreboard showing augments in acquisition order and Dive Bomber marked as replaced by Pandora’s Box at 7:05](docs/screenshots/pandora-augment-history.webp)
 
 Pyke’s augments are ordered by acquisition. Dive Bomber stays visible with its replacement time and its stats from before the swap.
