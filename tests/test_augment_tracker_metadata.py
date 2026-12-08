@@ -39,7 +39,7 @@ class MetadataTests(unittest.TestCase):
         self.assertTrue(all(build.startswith("16.23.") for build in data["builds"]))
         self.assertNotIn("16.15.802.4387", data["builds"])
         self.assertGreaterEqual(len(rows), 270)
-        self.assertEqual(sum(bool(r["counters"]) for r in rows.values()), 107)
+        self.assertEqual(sum(bool(r["counters"]) for r in rows.values()), 109)
         self.assertEqual(
             sum(any(c["kind"].startswith("damage-") for c in r["counters"]) for r in rows.values()),
             49,
@@ -56,7 +56,9 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(healing["unit"], "healing")
         self.assertFalse(any(c["kind"] == "healing" for c in rows["1353"]["counters"]))
         counters = [c for r in rows.values() for c in r["counters"]]
-        self.assertEqual(len(counters), 151)
+        self.assertEqual(len(counters), 153)
+        self.assertEqual(rows["2100"]["counters"][0]["label"], "Ability Haste Gained")
+        self.assertEqual(rows["2116"]["counters"][0]["unit"], "percent")
         self.assertTrue(any(c["unit"] == "count" and c["label"] == "Stacks" for c in counters))
         self.assertTrue(
             any(c["unit"] == "shielding" and c["label"] == "Bonus Shielding" for c in counters)

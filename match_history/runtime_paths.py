@@ -28,4 +28,23 @@ def league_lockfile():
                 candidates.append(Path(install).parent / "lockfile")
     except OSError, ValueError, TypeError:
         pass
-    return next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return next(
+        (
+            candidate
+            for candidate in candidates
+            if (candidate.parent / "LeagueClient.exe").is_file()
+        ),
+        candidates[0],
+    )
+
+
+def league_installation_directory():
+    lockfile = league_lockfile()
+    return (
+        str(lockfile.parent.resolve())
+        if lockfile.is_file() or (lockfile.parent / "LeagueClient.exe").is_file()
+        else None
+    )

@@ -4,6 +4,17 @@ import type { Catalog, MatchData } from "../../domain/model";
 import { AssetIcon, AugmentList, observedAugmentGrants } from "./AssetIcon";
 
 const visibleSlots = 4;
+const pentakillEmpowerments = new Set([3170, 3171, 3172, 3173]);
+const pentakillDisplayMarker = 3176;
+
+export function splitLoadoutAugments(ordered: number[]) {
+  return {
+    augments: ordered.filter(
+      (id) => id !== pentakillDisplayMarker && !pentakillEmpowerments.has(id),
+    ),
+    empowerments: ordered.filter((id) => pentakillEmpowerments.has(id)),
+  };
+}
 
 export function orderedAugmentIds(
   ids: (number | null)[] | undefined,
@@ -51,7 +62,9 @@ export function AugmentSlots({
   time: number;
   from?: number;
 }) {
-  const augments = orderedAugmentIds(ids, data, participantId, time);
+  const { augments, empowerments } = splitLoadoutAugments(
+    orderedAugmentIds(ids, data, participantId, time),
+  );
   const pandoraGrants = data.augmentTrackers?.provenance?.pandoraGrants ?? [];
   const slots: (number | { replacedBy: number })[] = augments.flatMap<
     number | { replacedBy: number }
@@ -135,84 +148,105 @@ export function AugmentSlots({
   }
 
   return (
-    <section className="mo-augments" aria-label="Recorded augments">
-      {visible.map((id) =>
-        typeof id !== "number" ? (
-          <span key={`replaced-${id.replacedBy}`}>{replaced}</span>
-        ) : (
-          <AssetIcon
-            key={id}
-            kind="augments"
-            id={id}
-            participantId={participantId}
-            catalog={catalog}
-            data={data}
-            time={time}
-            from={from}
-          />
-        ),
-      )}
-      {overflow.length > 0 && (
-        <button
-          type="button"
-          className="mo-icon mo-augment-more"
-          ref={trigger}
-          aria-label={`Show ${overflow.length} more augments`}
-          aria-haspopup="dialog"
-          aria-expanded={position !== null}
-          aria-controls={position ? panelId : undefined}
-          onMouseEnter={show}
-          onMouseLeave={scheduleClose}
-          onFocus={show}
-          onBlur={(event) => {
-            if (!panel.current?.contains(event.relatedTarget)) scheduleClose();
-          }}
-          onClick={show}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") dismiss();
-            if ((event.key === "Tab" && !event.shiftKey) || event.key === "ArrowDown") {
-              const first = panel.current?.querySelector("button");
-              if (!first) return;
-              event.preventDefault();
-              first.focus();
-            }
-          }}
-        >
-          +
-        </button>
-      )}
-      {position &&
-        overflow.length > 0 &&
-        createPortal(
-          <div
-            id={panelId}
-            ref={panel}
-            role="dialog"
-            aria-label="More augments"
-            className="mo-asset-tooltip mo-interactive-asset-panel"
-            style={position}
-            onMouseEnter={() => window.clearTimeout(closeTimer.current)}
-            onMouseLeave={scheduleClose}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) scheduleClose();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") dismiss();
-            }}
-          >
-            <strong>More augments</strong>
-            {overflow.some((id) => typeof id !== "number") && replaced}
-            <AugmentList
-              ids={overflow.filter((id) => typeof id === "number")}
+    <>
+      <section className="mo-augments" aria-label="Recorded augments">
+        {visible.map((id) =>
+          typeof id !== "number" ? (
+            <span key={`replaced-${id.replacedBy}`}>{replaced}</span>
+          ) : (
+            <AssetIcon
+              key={id}
+              kind="augments"
+              id={id}
               participantId={participantId}
               catalog={catalog}
               data={data}
               time={time}
               from={from}
             />
-          </div>,
-          document.body,
+          ),
         )}
-    </section>
+        {overflow.length > 0 && (
+          <button
+            type="button"
+            className="mo-icon mo-augment-more"
+            ref={trigger}
+            aria-label={`Show ${overflow.length} more augments`}
+            aria-haspopup="dialog"
+            aria-expanded={position !== null}
+            aria-controls={position ? panelId : undefined}
+            onMouseEnter={show}
+            onMouseLeave={scheduleClose}
+            onFocus={show}
+            onBlur={(event) => {
+              if (!panel.current?.contains(event.relatedTarget)) scheduleClose();
+            }}
+            onClick={show}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") dismiss();
+              if ((event.key === "Tab" && !event.shiftKey) || event.key === "ArrowDown") {
+                const first = panel.current?.querySelector("button");
+                if (!first) return;
+                event.preventDefault();
+                first.focus();
+              }
+            }}
+          >
+            +
+          </button>
+        )}
+        {position &&
+          overflow.length > 0 &&
+          createPortal(
+            <div
+              id={panelId}
+              ref={panel}
+              role="dialog"
+              aria-label="More augments"
+              className="mo-asset-tooltip mo-interactive-asset-panel"
+              style={position}
+              onMouseEnter={() => window.clearTimeout(closeTimer.current)}
+              onMouseLeave={scheduleClose}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) scheduleClose();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") dismiss();
+              }}
+            >
+              <strong>More augments</strong>
+              {overflow.some((id) => typeof id !== "number") && replaced}
+              <AugmentList
+                ids={overflow.filter((id) => typeof id === "number")}
+                participantId={participantId}
+                catalog={catalog}
+                data={data}
+                time={time}
+                from={from}
+              />
+            </div>,
+            document.body,
+          )}
+      </section>
+      {empowerments.length > 0 && (
+        <section
+          className="mo-augments mo-map-empowerments"
+          aria-label="Pentakill map empowerments"
+        >
+          {empowerments.map((id) => (
+            <AssetIcon
+              key={id}
+              kind="augments"
+              id={id}
+              participantId={participantId}
+              catalog={catalog}
+              data={data}
+              time={time}
+              from={from}
+            />
+          ))}
+        </section>
+      )}
+    </>
   );
 }

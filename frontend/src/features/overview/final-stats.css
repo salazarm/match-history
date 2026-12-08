@@ -9,6 +9,9 @@
   margin: 0 0 14px;
   border-radius: 4px;
 }
+.mo-view-switch {
+  margin-bottom: 8px;
+}
 .actions-switch button,
 .mo .mo-view-switch button {
   padding: 7px 16px;

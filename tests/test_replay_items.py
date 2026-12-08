@@ -12,6 +12,7 @@ from match_history.replay.replay_items import (
     SQUALL_MARK,
     STORMSURGE_UPGRADE,
     SUNFIRE_AURA,
+    collector_bonus_gold,
     estimated_periodic_item_damage,
     item_inventory_changes,
     linked_frozen_heart_hits,
@@ -30,6 +31,29 @@ from match_history.replay.replay_items import (
     observed_squall_spreads,
     weapon_destiny_stats,
 )
+
+
+class CollectorGoldTests(unittest.TestCase):
+    def test_uses_active_inventory_and_credits_the_killer(self):
+        data = {
+            "summary": {
+                "mapId": 12,
+                "participants": [{"id": 1, "team": 100}, {"id": 2, "team": 200}],
+            },
+            "progression": {
+                "purchases": [{"participantId": 1, "itemId": 6676, "time": 2, "action": "buy"}],
+            },
+            "eliminations": {
+                "validation": {"status": "passed"},
+                "events": [{"killer": 1, "victim": 2, "time": time} for time in (5, 12, 20)],
+            },
+        }
+        active = {1: [(2, True), (8, False), (17, True)]}
+        self.assertEqual(
+            collector_bonus_gold(data, active),
+            [{"participantId": 1, "killTimes": [5, 20], "goldPerKill": 25}],
+        )
+        self.assertEqual(collector_bonus_gold(data)[0]["killTimes"], [5, 12, 20])
 
 
 class HeartsteelDestinyTests(unittest.TestCase):

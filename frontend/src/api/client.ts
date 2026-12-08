@@ -65,6 +65,10 @@ function request<T>(path: string, schema: z.ZodType<T>, options: RequestInit = {
 }
 export const getHistory = (signal?: AbortSignal) =>
   Effect.runPromise(request("/cache/index.json", HistorySchema), { signal });
+export const getSummoner = (signal?: AbortSignal) =>
+  Effect.runPromise(request("/api/summoner", z.object({ name: z.string().min(1).nullable() })), {
+    signal,
+  });
 export const getMatch = (matchId: string, signal?: AbortSignal) =>
   Effect.runPromise(request(`/api/matches/${encodeURIComponent(matchId)}`, MatchDataSchema), {
     signal,

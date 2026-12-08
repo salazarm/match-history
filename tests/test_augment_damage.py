@@ -238,6 +238,53 @@ class AugmentDamageTests(unittest.TestCase):
         with patch.object(augment_damage, "PROFILE", effect_profile or profile()):
             return augment_damage.analyze_augment_damage(data)
 
+    def test_en_passant_adds_confirmed_activations_once_without_a_damage_record(self):
+        data = document()
+        data["damage"]["events"] = [{"source": 1, "time": 20.01}]
+        acquisitions = [
+            {"participantId": 1, "augmentId": 2098, "firstObservedAt": 10},
+            {"participantId": 1, "augmentId": 317, "firstObservedAt": 30},
+        ]
+        times = (5, 19.9998, 25.0002, 35)
+        buffs = [(time, True, 1, 0, augment_damage.EN_PASSANT_COUNT, 1) for time in times]
+        markers = {(round(time, 3), 1) for time in times} | {(28, 1)}
+        self.assertEqual(
+            augment_damage.confirmed_vital_activations_without_damage(
+                data, acquisitions, buffs, markers, [0]
+            ),
+            [{"participantId": 1, "time": 25}],
+        )
+
+    def test_get_jinxed_requires_recap_and_a_unique_hit_from_the_credited_killer(self):
+        data = document()
+        data["summary"]["details"]["players"][0]["augments"] = [3004]
+        rocket = {
+            "source": 1,
+            "target": 3,
+            "time": 40.001,
+            "effectHash": 121552196,
+            "amount": 140.5,
+        }
+        data["damage"]["events"] = [rocket]
+        recap = {"participantId": 1, "spellName": "augment_getjinxed", "physicalDamage": 140}
+        data["eliminations"] = {
+            "events": [{"killer": 1, "victim": 3, "time": 40, "damageReceived": [recap]}],
+        }
+
+        def row():
+            return augment_damage.analyze_augment_damage(data)["players"][0]["augments"][0]
+
+        self.assertEqual(row()["eliminationTriggers"]["times"], [40])
+        data["damage"]["events"].append(dict(rocket, source=2, effectHash=0, amount=5))
+        data["damage"]["events"].append(dict(rocket, time=39.968, effectHash=0, amount=5))
+        self.assertEqual(row()["eliminationTriggers"]["times"], [40])
+        recap["spellName"] = "unrelated"
+        self.assertNotIn("eliminationTriggers", row())
+        recap["spellName"] = "augment_getjinxed"
+        data["damage"]["events"].append(dict(rocket, effectHash=0, amount=5))
+        self.assertNotIn("eliminationTriggers", row())
+        self.assertEqual(row()["damage"], 140.5)
+
     def test_shared_effect_requires_a_confirmed_acquisition_and_ends_on_reset(self):
         data = document()
         data["summary"]["details"]["players"][0]["augments"] = [3048, 2103]

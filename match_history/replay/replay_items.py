@@ -157,11 +157,13 @@ def item_inventory_changes(document, item_id):
     }
 
 
-def collector_bonus_gold(document):
+def collector_bonus_gold(document, native_ownership=None):
     eliminations = document["eliminations"]
     if eliminations.get("validation", {}).get("status") != "passed":
         return []
     ownership = item_inventory_changes(document, THE_COLLECTOR)
+    if native_ownership:
+        ownership.update(native_ownership)
     roster = {player["id"]: player["team"] for player in document["summary"]["participants"]}
     result = []
     for owner, changes in ownership.items():
@@ -373,6 +375,11 @@ def matched_bloodthirster_healing(document, inventory, combat, non_champion_dama
             if right - left < 2:
                 left = bisect_left(health, time - 0.18, key=lambda row: row[0])
                 right = bisect_right(health, time + 0.18, key=lambda row: row[0])
+            dense_window = right - left > 2
+            if dense_window:
+                split = bisect_left(health, time, left, right, key=lambda row: row[0])
+                if left < split < right:
+                    left, right = split - 1, split + 1
             if right - left != 2:
                 continue
             (start, before), (end, after) = health[left:right]
@@ -394,14 +401,16 @@ def matched_bloodthirster_healing(document, inventory, combat, non_champion_dama
                 continue
             outgoing_start = bisect_left(outgoing, start, key=lambda row: row["time"])
             outgoing_end = bisect_right(outgoing, check_end, key=lambda row: row["time"])
-            expected = min(event["amount"] * 0.15, maximum - before)
+            raw_healing = event["amount"] * 0.15
+            missing_health = maximum - before
+            if dense_window and missing_health <= raw_healing + 0.06:
+                continue
+            expected = min(raw_healing, missing_health)
             if outgoing_end - outgoing_start != 1:
                 companions = [
                     hit for hit in outgoing[outgoing_start:outgoing_end] if hit is not event
                 ]
-                if maximum - before <= event[
-                    "amount"
-                ] * 0.15 + 0.06 or not _isolated_collector_companions(
+                if missing_health <= raw_healing + 0.06 or not _isolated_collector_companions(
                     event, companions, combat, deaths, collector
                 ):
                     continue

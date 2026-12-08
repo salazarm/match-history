@@ -47,6 +47,39 @@ const fixture = () =>
     },
   });
 describe("loadout effect tooltips", () => {
+  it.each([
+    [null, "Unavailable"],
+    [0, "0"],
+    [327, "327"],
+  ])(
+    "distinguishes a missing Forged bonus damage counter from recorded values",
+    (value, expected) => {
+      const data = MatchDataSchema.parse({
+        ...fixture(),
+        augmentTrackers: {
+          status: "partial",
+          players: [
+            {
+              participantId: 1,
+              augments: [
+                {
+                  augmentId: 2127,
+                  status: value === null ? "unavailable" : "available",
+                  metrics: [{ label: "Bonus Damage", kind: "damage-dealt", unit: "damage", value }],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      const rows = assetStatistics(data, "augments", 2127, 1);
+      expect(rows.filter((row) => row.label === "Bonus Damage").map((row) => row.value)).toEqual([
+        expected,
+      ]);
+      expect(assetStatistics(data, "augments", 2127, 1, 20)).toEqual([]);
+    },
+  );
+
   it("shows Witchful Thinking AP at the selected level during verified ownership", () => {
     const data = MatchDataSchema.parse({
       ...fixture(),

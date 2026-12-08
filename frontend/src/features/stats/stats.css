@@ -48,16 +48,16 @@
 }
 .as-timeline {
   flex: 1;
-  height: 34px;
+  height: 26px;
   position: relative;
-  margin: 8px 12px 4px;
+  margin: 4px 12px 3px;
   border-bottom: 1px solid #785a28;
 }
 .as-timeline button {
   position: absolute;
   bottom: 0;
   width: 24px;
-  height: 30px;
+  height: 26px;
   border: 0;
   background: transparent;
   transform: translateX(-50%);

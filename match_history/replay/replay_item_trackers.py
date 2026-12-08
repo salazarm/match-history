@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+from collections import defaultdict
 from pathlib import Path
 
 from match_history.replay.replay_augment_trackers import (
@@ -13,6 +14,7 @@ from match_history.replay.replay_augment_trackers import (
     _varuint,
     decode_tooltip_updates,
 )
+from match_history.replay.replay_items import THE_COLLECTOR
 from match_history.runtime_paths import APP_ROOT
 
 HERE = APP_ROOT
@@ -205,6 +207,7 @@ def extract_replay_item_trackers(
     entities = dict(zip(sorted(rosters[973]), ordered))
     active = {}
     tracked_history = {}
+    collector_ownership = defaultdict(dict)
     counts = {840: 0, 797: 0, 226: 0, 817: 0}
     for time, order, packet_id, sender, payload in sorted(
         packets, key=lambda row: (row[0], row[1])
@@ -248,6 +251,13 @@ def extract_replay_item_trackers(
                     if right is not None:
                         active[(sender, source)] = right
             counts[packet_id] += 1
+            owns_collector = any(
+                active.get((sender, slot), {}).get("itemId") == THE_COLLECTOR for slot in range(10)
+            )
+            if owns_collector or sender in collector_ownership:
+                history = collector_ownership[sender]
+                if not history or next(reversed(history.values())) != owns_collector:
+                    history[time] = owns_collector
     incomplete = False
     for entity, participant_id in entities.items():
         items = []
@@ -310,6 +320,11 @@ def extract_replay_item_trackers(
             items.append(row)
         result["players"].append({"participantId": participant_id, "items": items})
     result["status"] = "partial" if incomplete else "available"
+    if collector_ownership:
+        result["collectorOwnership"] = {
+            entities[sender]: sorted(history.items())
+            for sender, history in collector_ownership.items()
+        }
     result["provenance"].update(
         {
             "binding": "native-item-id+inventory-slot+lifetime",

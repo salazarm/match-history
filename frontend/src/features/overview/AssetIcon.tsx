@@ -42,6 +42,10 @@ const itemDamageLabels: Partial<Record<number, string>> = {
   6662: "Matched Spellblade damage",
 };
 const eliminationMeasurements: Partial<Record<number, { label: string; detail: string }>> = {
+  3004: {
+    label: "Verified rocket eliminations",
+    detail: "Matched rocket damage and the death recap · Partial replay coverage",
+  },
   3118: {
     label: "Deaths meeting Arcane Axiom’s damage window",
     detail: "Verified damage within 3 seconds before death",
@@ -275,6 +279,25 @@ export function assetStatistics(
 
   if (
     kind === "augments" &&
+    id === 2127 &&
+    tracker?.metrics.some((metric) => metric.label === "Bonus Damage" && metric.value === null) &&
+    (time >= data.duration ||
+      data.augmentTrackers?.provenance?.augmentAcquisitions.some(
+        (entry) =>
+          entry.participantId === participantId &&
+          entry.augmentId === id &&
+          entry.firstObservedAt <= time,
+      ))
+  ) {
+    total({
+      label: "Bonus Damage",
+      value: "Unavailable",
+      detail: "No counter value recorded for this augment",
+    });
+  }
+
+  if (
+    kind === "augments" &&
     id === 1041 &&
     data.players.some((player) => player.id === participantId && player.champion === "Pyke") &&
     data.augmentTrackers?.provenance?.augmentAcquisitions.some(
@@ -307,6 +330,11 @@ export function assetStatistics(
   const recordedDamage = metrics.some(
     (metric) => metric.kind === "damage-dealt" && metric.value !== null,
   );
+  const hasRecordedKillCount =
+    id === 3004 &&
+    metrics.some(
+      (metric) => metric.label.toLowerCase() === "enemies jinxed to death" && metric.value !== null,
+    );
   if ((kind === "items" && id === 6655) || (kind === "augments" && id === 2062)) {
     const primaryHits = (data.casts?.events ?? []).flatMap((cast) =>
       cast.participantId === participantId && cast.echoCast?.kind === "volley"
@@ -482,7 +510,7 @@ export function assetStatistics(
       total({
         label: "Calculated bonus gold",
         value: number(killCount * taxes.goldPerKill),
-        detail: `${number(killCount)} verified champion kills while owned · ${taxes.goldPerKill} gold per kill`,
+        detail: `${number(killCount)} verified champion kills with Collector active · ${taxes.goldPerKill} gold per kill`,
       });
     }
   }
@@ -1288,12 +1316,20 @@ export function assetStatistics(
     });
   }
   if (kind === "augments") {
-    if (id === 2098 && effect?.instances) {
-      total({
-        label: "Matched vital hits",
-        value: number(effect.instances),
-        detail: "Partial replay coverage",
-      });
+    if (id === 2098) {
+      const damageLinked = effect?.instances ?? 0;
+      const markerConfirmed = (data.casts?.enPassantMarkerActivations ?? []).filter(
+        (event) => event.participantId === participantId && within(event.time),
+      ).length;
+      if (damageLinked || markerConfirmed) {
+        total({
+          label: "Verified vital activations",
+          value: number(damageLinked + markerConfirmed),
+          detail: markerConfirmed
+            ? `${damageLinked} damage-linked · ${markerConfirmed} confirmed by replay markers alone · Partial replay coverage`
+            : "Damage-linked · Partial replay coverage",
+        });
+      }
       const heals = (data.casts?.enPassantHealing ?? []).filter(
         (heal) => heal.participantId === participantId && within(heal.time),
       );
@@ -1304,16 +1340,18 @@ export function assetStatistics(
         total({
           label: "Matched vital damage to shields",
           value: number(shieldDamage.reduce((sum, hit) => sum + hit.amount, 0)),
-          detail: "Shield damage on verified vital hits",
+          detail: "Shield loss matched to verified vital hits · Combined shield pool",
         });
       }
-      total({
-        label: "Estimated vital healing",
-        value: heals.length ? number(heals.reduce((sum, heal) => sum + heal.amount, 0)) : "—",
-        detail: heals.length
-          ? `${number(heals.reduce((sum, heal) => sum + heal.hits, 0))} of ${number(effect.instances)} matched hits with usable samples`
-          : "No usable health and level samples",
-      });
+      if (damageLinked || markerConfirmed) {
+        total({
+          label: "Estimated vital healing",
+          value: heals.length ? number(heals.reduce((sum, heal) => sum + heal.amount, 0)) : "—",
+          detail: heals.length
+            ? `${number(heals.reduce((sum, heal) => sum + heal.hits, 0))} of ${number(damageLinked + markerConfirmed)} verified vital activations with usable samples`
+            : "No usable health and level samples",
+        });
+      }
     }
     if (id === 3118) {
       const axiom = data.casts?.arcaneAxiom?.find((row) => row.participantId === participantId);
@@ -1408,7 +1446,7 @@ export function assetStatistics(
     const triggerCount = triggerTimes?.length ?? (!windowDetail ? triggers?.count : undefined);
     const lastTrigger =
       triggerTimes?.at(-1) ?? (!windowDetail ? triggers?.lastObservedAt : undefined);
-    if (triggerCount && lastTrigger !== undefined && trigger) {
+    if (!hasRecordedKillCount && triggerCount && lastTrigger !== undefined && trigger) {
       total({
         label: trigger.label,
         value: number(triggerCount),
@@ -1538,6 +1576,15 @@ export function AssetIcon({
         )
       : undefined;
   const canShowGrants = showGrants && kind === "augments";
+  const sticker =
+    kind === "augments"
+      ? data.augmentTrackers?.provenance?.heartsteelStickers?.awards.find(
+          (award) =>
+            award.participantId === participantId &&
+            award.augmentId === id &&
+            award.time <= (time ?? data.duration),
+        )
+      : undefined;
   const grants = canShowGrants
     ? observedAugmentGrants(data, participantId, time ?? data.duration)
         .filter((entry) => entry.grantingAugmentId === id)
@@ -1620,13 +1667,18 @@ export function AssetIcon({
         ? entry.icon
         : `/${entry.icon}`
       : null;
-  const iconClass = `mo-icon${kind === "augments" ? " mo-augment-icon" : ""}${kind === "augments" && entry?.rarity ? ` mo-augment-${entry.rarity}` : ""}${replacement ? " mo-augment-replaced" : ""}`;
+  const iconClass = `mo-icon${kind === "augments" ? " mo-augment-icon" : ""}${kind === "augments" && entry?.rarity ? ` mo-augment-${entry.rarity}` : ""}${replacement ? " mo-augment-replaced" : ""}${sticker ? " mo-augment-stickered" : ""}`;
   const artwork = (
     <>
       {icon && !failed ? <img src={icon} alt="" onError={() => setFailed(true)} /> : id}
       {replacement && (
         <span className="mo-augment-replacement-mark" aria-hidden="true">
           ↻
+        </span>
+      )}
+      {sticker && (
+        <span className="mo-heartsteel-sticker" aria-hidden="true">
+          ♪
         </span>
       )}
     </>
@@ -1638,6 +1690,22 @@ export function AssetIcon({
         <strong>{name}</strong>
       </div>
       {entry?.description && <p>{entry.description}</p>}
+      {sticker && (
+        <p>
+          <strong>HEARTSTEEL · {sticker.member === "KSante" ? "K’Sante" : sticker.member}</strong>
+          {" · "}
+          {
+            {
+              Aphelios: "+2 stat anvils",
+              Ezreal: "+4 attack damage and +4 ability power per level",
+              Kayn: "+5% omnivamp",
+              KSante: "+1 level and +1 level cap",
+              Sett: "+30 health per level",
+              Yone: "+40% attack speed and +20 ability haste",
+            }[sticker.member]
+          }
+        </p>
+      )}
       {acquisition && <p>First observed in replay at {clock(acquisition.firstObservedAt)}</p>}
       {replacement && (
         <p>

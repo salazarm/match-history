@@ -25,6 +25,7 @@ vi.mock("../api/client", () => ({
   getAdvancedStats: vi.fn(),
   getCatalog: vi.fn(),
   getHistory: vi.fn(),
+  getSummoner: vi.fn(async () => ({ name: null })),
   getMatch: vi.fn(),
   requestPositions: vi.fn(),
   requestAnalysis: vi.fn(),

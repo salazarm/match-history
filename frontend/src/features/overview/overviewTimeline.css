@@ -1,15 +1,15 @@
 .overview-timeline {
-  margin: 0 0 18px;
-  padding: 12px 14px 8px;
+  margin: 0 0 10px;
+  padding: 6px 12px;
   border: 1px solid #263d47;
   background: #06151f;
 }
 .overview-timeline-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 30px;
-  margin-bottom: 7px;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 3px;
 }
 .overview-timeline-heading strong {
   color: #f0e6d2;
@@ -26,8 +26,8 @@
 .overview-time-slider {
   display: block;
   width: 100%;
-  height: 24px;
-  margin: 0 0 8px;
+  height: 22px;
+  margin: 0;
   padding: 0;
   accent-color: #c8aa6e;
   cursor: pointer;
@@ -41,4 +41,8 @@
   font-size: 11px;
   line-height: 1.5;
   margin: 8px 0 0;
+}
+
+.overview-timeline .elimination-track {
+  margin: 3px 0 0;
 }

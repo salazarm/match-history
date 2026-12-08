@@ -10,8 +10,11 @@ from match_history.analysis.augment_damage import analyze_augment_damage, heavy_
 from match_history.analysis.augment_trackers import attach_recorded_trackers
 from match_history.analysis.damage_counters import add_counter
 from match_history.analysis.damage_origin import refresh_cached_origins
+from match_history.replay.replay_augment_trackers import (
+    HEARTSTEEL_STICKER_BUILDS,
+    project_pandora_replacements,
+)
 from match_history.replay.replay_augment_trackers import REVISION as TRACKER_REVISION
-from match_history.replay.replay_augment_trackers import project_pandora_replacements
 from match_history.replay.replay_casts import BUILD, replay_casts
 from match_history.replay.replay_items import collector_bonus_gold, observed_item_damage
 from match_history.runtime_paths import APP_ROOT
@@ -59,7 +62,7 @@ def match_data(document, root=None):
     if (
         prior_trackers
         and prior_trackers.get("revision") != TRACKER_REVISION
-        and document["source"].get("build") == BUILD
+        and document["source"].get("build") in HEARTSTEEL_STICKER_BUILDS
         and isinstance(relative, str)
     ):
         replay = (root / relative).resolve()
@@ -160,7 +163,9 @@ def match_data(document, root=None):
         "matchDetails": summary.get("details"),
         "analysisReady": document["damage"].get("status") != "unavailable",
         "positionSource": document["eliminations"].get("positionSource"),
-        "collectorBonusGold": collector_bonus_gold(document)
+        "collectorBonusGold": collector_bonus_gold(
+            document, (recorded_item_trackers or {}).get("collectorOwnership")
+        )
         if document["source"].get("build") == BUILD
         else [],
         "result": ("victory" if self_player["win"] else "defeat")

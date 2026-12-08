@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import struct
+from bisect import bisect_right
 from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
@@ -41,6 +42,25 @@ SOUL_CHILDREN = {
 # The installed definition spells the root DoubelCast. The replay also records
 # the corrected DoubleCast spelling, including the buff Pandora replaces.
 ECHO_CAST_REPLAY_HASH = 0x01A42414
+HEARTSTEEL_STICKERS = 0x0B7786F2
+HEARTSTEEL_STICKER_BUILDS = {"16.23.840.6595", "16.23.841.3489", "16.23.841.8428"}
+HEARTSTEEL_FIELDS = {
+    0: "attackDamage",
+    1: "abilityHaste",
+    2: "abilityPower",
+    3: "statAnvils",
+    4: "attackSpeed",
+    5: "extraLevels",
+    6: "health",
+    8: "omnivamp",
+}
+HEARTSTEEL_FIXED_GAINS = (
+    ("Yone", {"attackSpeed": 40, "abilityHaste": 20}),
+    ("Aphelios", {"statAnvils": 2}),
+    ("Kayn", {"omnivamp": 5}),
+    ("KSante", {"extraLevels": 1}),
+)
+HEARTSTEEL_LEVEL_SCALED_STATS = {"attackDamage", "abilityPower", "health"}
 REVISION = hashlib.sha256(
     Path(__file__).read_bytes()
     + ASSET.read_bytes()
@@ -50,6 +70,94 @@ REVISION = hashlib.sha256(
     + ATTRIBUTE_REVISION.encode()
     + b"counter-histories-v1"
 ).hexdigest()[:20]
+
+
+def _repeat_scaled_sticker(prior, gains, stamp, levels):
+    if prior is None:
+        return None
+    old_index = bisect_right(levels, (prior["time"], math.inf)) - 1
+    quiet_index = bisect_right(levels, (stamp + 0.5, math.inf)) - 1
+    if old_index < 0 or levels[quiet_index][0] >= stamp - 0.5:
+        return None
+    level = levels[old_index][1]
+    if levels[quiet_index][1] != level:
+        return None
+    old = prior["stats"]
+    if gains == {"health": 30 * level} and old.get("health", 0) > 0:
+        if old["health"] % (30 * level) == 0:
+            return "Sett"
+    if gains == {"attackDamage": 4 * level, "abilityPower": 4 * level}:
+        damage = old.get("attackDamage", 0)
+        if damage > 0 and damage == old.get("abilityPower") and damage % (4 * level) == 0:
+            return "Ezreal"
+    return None
+
+
+def _heartsteel_stickers(events, entities, acquisitions, levels=None):
+    active = {}
+    observations = defaultdict(list)
+    awards = []
+    by_owner = defaultdict(list)
+    for (owner, augment), time in acquisitions.items():
+        by_owner[owner].append((time, augment))
+
+    for time, same_frame in groupby(events, key=lambda event: event[0]):
+        changed = {}
+        for _, _, _, operation, entity, entry in same_frame:
+            slot = (entity, entry["slot"])
+            if operation == "add":
+                if entry["hash"] == HEARTSTEEL_STICKERS:
+                    active.setdefault(slot, {})
+                else:
+                    active.pop(slot, None)
+            elif operation == "remove" and entry["hash"] == HEARTSTEEL_STICKERS:
+                active.pop(slot, None)
+            elif operation == "values" and slot in active:
+                values = active[slot]
+                for index, value in entry["values"]:
+                    if index in HEARTSTEEL_FIELDS and value >= 0:
+                        values[HEARTSTEEL_FIELDS[index]] = value
+                changed[entities[entity]] = values
+        for owner, values in changed.items():
+            previous = observations[owner][-1] if observations[owner] else None
+            prior = previous["stats"] if previous else {}
+            if values == prior:
+                continue
+            observations[owner].append({"time": time, "stats": dict(values)})
+            picks = [augment for at, augment in by_owner[owner] if 0 <= time - at <= 0.3]
+            if len(picks) != 1:
+                continue
+            delta = {stat: value - prior.get(stat, 0) for stat, value in values.items()}
+            gains = {stat: value for stat, value in delta.items() if value != 0}
+            fixed_gains = {
+                stat: value
+                for stat, value in gains.items()
+                if stat not in HEARTSTEEL_LEVEL_SCALED_STATS
+            }
+            member = next(
+                (name for name, expected in HEARTSTEEL_FIXED_GAINS if fixed_gains == expected), None
+            )
+            if member is None and not prior.get("attackDamage") and not prior.get("abilityPower"):
+                if gains.keys() == {"attackDamage", "abilityPower"} and (
+                    gains["attackDamage"] == gains["abilityPower"] > 0
+                    and gains["attackDamage"] % 4 == 0
+                ):
+                    member = "Ezreal"
+            if member is None and not prior.get("health") and gains.keys() == {"health"}:
+                if gains["health"] > 0 and gains["health"] % 30 == 0:
+                    member = "Sett"
+            if member is None and levels:
+                member = _repeat_scaled_sticker(previous, gains, time, levels.get(owner, ()))
+            if member:
+                awards.append(
+                    {"participantId": owner, "augmentId": picks[0], "time": time, "member": member}
+                )
+    return {
+        "observations": [
+            {"participantId": owner, "samples": samples} for owner, samples in observations.items()
+        ],
+        "awards": awards,
+    }
 
 
 def _pandora_grants(events, entities, selected):
@@ -600,7 +708,9 @@ def _counter_bindings(metadata):
     return bindings
 
 
-def extract_replay_augment_trackers(path, build, participants, *, selected_augments=None):
+def extract_replay_augment_trackers(
+    path, build, participants, *, selected_augments=None, levels=None
+):
     """Join recorded mode1 tooltip values to exact selected augment buff lifetimes."""
     result = {
         "schema": "league-augment-trackers/v1",
@@ -780,6 +890,10 @@ def extract_replay_augment_trackers(path, build, participants, *, selected_augme
         {"participantId": participant, "augmentId": augment, "firstObservedAt": time}
         for (participant, augment), time in sorted(acquisitions.items())
     ]
+    if build in HEARTSTEEL_STICKER_BUILDS:
+        stickers = _heartsteel_stickers(events, entities, acquisitions, levels)
+        if stickers["observations"]:
+            result["provenance"]["heartsteelStickers"] = stickers
     rows = {}
     hash_to_augments = {}
     for entity, participant in entities.items():

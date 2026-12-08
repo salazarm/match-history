@@ -8,7 +8,7 @@
   padding-block: 4px 5px;
   background: #c8aa6e07;
   border-bottom: 1px solid #785a28;
-  margin: 12px 0;
+  margin: 5px 0;
   color: #c8aa6e;
 }
 .elimination-track-label {
@@ -29,7 +29,7 @@
 }
 .elimination-track-markers {
   position: relative;
-  height: 32px;
+  height: 26px;
   margin: 0 15px;
   background: linear-gradient(#b7c7d524, #b7c7d524) center / 100% 1px no-repeat;
 }

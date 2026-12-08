@@ -3,15 +3,14 @@
   padding: 0;
   min-inline-size: 0;
   position: relative;
-  height: 30px;
-  margin: 4px 10px 8px;
+  height: 26px;
+  margin: 3px 10px 5px;
   touch-action: none;
-  background: linear-gradient(transparent 12px, #263d47 12px, #263d47 18px, transparent 18px);
+  background: linear-gradient(#263d47, #263d47) center / 100% 6px no-repeat;
 }
 .time-window-body {
   position: absolute;
-  top: 6px;
-  height: 18px;
+  inset-block: 5px;
   background: #c8aa6e38;
   border: 1px solid #c8aa6e;
   cursor: grab;
@@ -24,7 +23,7 @@
   position: absolute;
   top: 0;
   width: 18px;
-  height: 30px;
+  height: 26px;
   padding: 0;
   transform: translateX(-50%);
   border: 1px solid #c8aa6e;

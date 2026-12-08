@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from collections import defaultdict
 from pathlib import Path
 
 SCHEMA = "league-augment-trackers/v1"
@@ -17,16 +18,26 @@ def _inputs(document, digest):
         for p in details
     }
     roster = [{"id": p["id"], "champion": p.get("champion"), "team": p.get("team")} for p in people]
+    levels = defaultdict(list)
+    progression = document.get("progression", {})
+    if progression.get("source") == "riot-match-timeline":
+        for event in progression.get("events", []):
+            if "level" in event and event["level"] > 0:
+                levels[event["participantId"]].append((event["time"], event["level"]))
+    for readings in levels.values():
+        readings.sort()
     payload = {
         "replaySha256": digest,
         "build": document.get("source", {}).get("build"),
         "participants": sorted(roster, key=lambda p: p["id"]),
         "augments": selected,
     }
+    if levels:
+        payload["levels"] = levels
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-    return fingerprint, people, selected
+    return fingerprint, people, selected, levels
 
 
 def _unavailable(document, selected, revision, fingerprint, reason):
@@ -83,7 +94,7 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
     path = Path(replay_path)
     revision = None
     fingerprint = None
-    _, people, selected = _inputs(document, "")
+    _, people, selected, _ = _inputs(document, "")
     try:
         from match_history.replay.replay_augment_trackers import (
             REVISION,
@@ -103,7 +114,7 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
             raise ValueError("missing-provenance")
         if any(value != digest for value in expected):
             raise ValueError("provenance-mismatch")
-        fingerprint, people, selected = _inputs(document, digest)
+        fingerprint, people, selected, levels = _inputs(document, digest)
         prior = analysis.get("augmentTrackers", {})
         if (
             not force
@@ -114,7 +125,7 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
         ):
             return prior
         result = extract_replay_augment_trackers(
-            path, source.get("build"), people, selected_augments=selected
+            path, source.get("build"), people, selected_augments=selected, levels=levels
         )
         if not isinstance(result, dict) or result.get("schema") != SCHEMA:
             raise ValueError("invalid-result")

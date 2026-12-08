@@ -52,7 +52,8 @@ export function ActionTimeline<Event extends TimelineEvent>({
   const pointerFrame = useRef(0);
   const hoverTimeout = useRef(0);
   const span = Math.max(0.001, windowRange.until - windowRange.from);
-  const rowHeight = compact ? 38 : 58;
+  const rowHeight = compact ? 30 : 36;
+  const axisHeight = 24;
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -80,7 +81,7 @@ export function ActionTimeline<Event extends TimelineEvent>({
     const context = element.getContext("2d");
     if (!context) return;
     const ratio = Math.min(2, devicePixelRatio || 1),
-      height = 32 + people.length * rowHeight;
+      height = axisHeight + people.length * rowHeight;
     element.width = Math.round(width * ratio);
     element.height = Math.round(height * ratio);
     context.scale(ratio, ratio);
@@ -92,7 +93,7 @@ export function ActionTimeline<Event extends TimelineEvent>({
       const x = 6 + (n / 5) * (width - 12);
       context.strokeStyle = "#23343d";
       context.beginPath();
-      context.moveTo(x, 24);
+      context.moveTo(x, axisHeight - 4);
       context.lineTo(x, height);
       context.stroke();
       context.fillStyle = "#a09b8c";
@@ -104,7 +105,7 @@ export function ActionTimeline<Event extends TimelineEvent>({
       const row = rows.get(hit.source);
       if (row === undefined) continue;
       const x = Math.round(6 + ((hit.time - windowRange.from) / span) * (width - 12)),
-        y = 32 + row * rowHeight + rowHeight / 2 + laneOffset[hit.kind] * (compact ? 6 : 9),
+        y = axisHeight + row * rowHeight + rowHeight / 2 + laneOffset[hit.kind] * (compact ? 5 : 6),
         key = `${row}-${x}-${hit.kind}`;
       const bucket = bins.get(key) || { x, y, hits: [] };
       bucket.hits.push(hit);
@@ -125,10 +126,10 @@ export function ActionTimeline<Event extends TimelineEvent>({
   }, [width, people, visible, windowRange.from, span, rowHeight, compact]);
   return (
     <div className="actions-grid">
-      <div className="actions-labels" style={{ paddingTop: 32 }}>
+      <div className="actions-labels" style={{ paddingTop: axisHeight }}>
         {people.map((p) => (
           <div key={p.id} style={{ height: rowHeight, color: playerColor(p) }}>
-            <Portrait alt="" champion={p.champion} size={compact ? 22 : 30} />
+            <Portrait alt="" champion={p.champion} size={compact ? 20 : 24} />
             <span>
               {p.champion}
               <small>{p.summoner.split("#")[0]}</small>
@@ -139,7 +140,7 @@ export function ActionTimeline<Event extends TimelineEvent>({
       <div ref={host} className="actions-canvas">
         <canvas
           ref={canvas}
-          style={{ width: "100%", height: 32 + people.length * rowHeight }}
+          style={{ width: "100%", height: axisHeight + people.length * rowHeight }}
           tabIndex={0}
           aria-label={`${visible.length} recorded ${eventLabel}.${onRangeChange ? " Drag or use Left and Right to pan." : ""}${onSelect ? " Use Enter, Up, or Down to inspect an event." : ""}`}
           onKeyDown={(e) => {

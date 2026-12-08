@@ -181,6 +181,26 @@ const TrackersSchema = z.object({
   status: z.string(),
   provenance: z
     .object({
+      heartsteelStickers: z
+        .object({
+          observations: z.array(
+            z.object({
+              participantId: z.number(),
+              samples: z.array(
+                z.object({ time: finite, stats: z.record(z.string(), finite.nonnegative()) }),
+              ),
+            }),
+          ),
+          awards: z.array(
+            z.object({
+              participantId: z.number(),
+              augmentId: z.number(),
+              time: finite,
+              member: z.enum(["Aphelios", "Ezreal", "Kayn", "KSante", "Sett", "Yone"]),
+            }),
+          ),
+        })
+        .optional(),
       augmentAcquisitions: z
         .array(
           z.object({ participantId: z.number(), augmentId: z.number(), firstObservedAt: finite }),
@@ -518,6 +538,9 @@ export const MatchDataSchema = z.object({
             hits: z.number().int().positive(),
           }),
         )
+        .optional(),
+      enPassantMarkerActivations: z
+        .array(z.object({ participantId: z.number().int(), time: finite.nonnegative() }))
         .optional(),
       enPassantShieldDamage: z
         .array(

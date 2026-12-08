@@ -40,7 +40,7 @@ class TrackerTests(unittest.TestCase):
         }
         self.calls = []
 
-        def extract(path, build, participants, *, selected_augments):
+        def extract(path, build, participants, *, selected_augments, levels):
             self.calls.append(selected_augments)
             return {
                 "schema": augment_trackers.SCHEMA,

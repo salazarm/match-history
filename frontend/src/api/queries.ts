@@ -1,11 +1,17 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { Effect } from "effect";
-import { getAdvancedStats, getCatalog, getHistory, getMatch } from "./client";
+import { getAdvancedStats, getCatalog, getHistory, getMatch, getSummoner } from "./client";
 import { BackendUnavailable } from "./transport";
 
 const retry = (count: number, error: Error) => count < 1 && error instanceof BackendUnavailable;
 export const matchKey = (id: string) => ["match", id] as const;
 const statsKey = (id: string) => ["stats", id] as const;
+export const summonerQuery = queryOptions({
+  queryKey: ["summoner"],
+  queryFn: ({ signal }) => getSummoner(signal),
+  refetchInterval: 15_000,
+  retry,
+});
 
 export const historyQuery = queryOptions({
   queryKey: ["history"],

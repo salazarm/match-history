@@ -4,6 +4,7 @@ import base64
 import copy
 import json
 import pathlib
+import re
 import ssl
 import threading
 import time
@@ -15,6 +16,18 @@ from match_history.runtime_paths import APP_ROOT, league_lockfile, state_directo
 from match_history.storage.library import _atomic_json, _read_json, publish_match
 
 HERE = APP_ROOT
+
+
+def summoner_name(current):
+    for key in ("gameName", "displayName", "summonerName"):
+        name = current.get(key)
+        if isinstance(name, str) and name.strip():
+            name = name.strip()
+            tag = current.get("tagLine")
+            if "#" not in name and isinstance(tag, str) and tag.strip():
+                return f"{name}#{tag.strip()}"
+            return name
+    return None
 
 
 class ClientHistory:
@@ -54,6 +67,7 @@ class ClientHistory:
     def _initialize_sync(self, now):
         if self.state.get("syncMode") == "incremental-v1":
             return False
+        bootstrap = self.bind_account and not self.state_path.exists()
         self.state = {
             "syncMode": "incremental-v1",
             "syncSince": now,
@@ -62,6 +76,8 @@ class ClientHistory:
             "syncMatchIds": [],
             **{key: self.state[key] for key in ("summonerId", "puuid") if self.state.get(key)},
         }
+        if bootstrap:
+            self.state["bootstrapPending"] = True
         self.state["lastSync"] = {
             "imported": 0,
             "status": "baseline_recorded",
@@ -123,6 +139,71 @@ class ClientHistory:
             self.state.update(puuid=puuid, summonerId=summoner_id)
             _atomic_json(self.state_path, self.state)
 
+    def _remember_summoner(self, current):
+        name = summoner_name(current)
+        if name and name != self.state.get("summonerName"):
+            self.state["summonerName"] = name
+            _atomic_json(self.state_path, self.state)
+
+    def _import_current_patch(self, current, until):
+        def patch_number(version):
+            match = re.match(r"^(\d+)\.(\d+)(?:\.|$)", str(version))
+            return tuple(map(int, match.groups())) if match else None
+
+        config = self.request("/lol-replays/v1/configuration")
+        current_patch = (
+            patch_number(config.get("gameVersion")) if isinstance(config, dict) else None
+        )
+        if current_patch is None:
+            raise ValueError("League did not report the current game patch")
+
+        start = 0
+        seeded = set()
+        added = []
+        updated = []
+        while True:
+            page = self.request(
+                f"/lol-match-history/v1/products/lol/{current['puuid']}/matches?begIndex={start}&endIndex={start + 99}"
+            )["games"]
+            # Some client builds expose only the first page of recent history.
+            if start and page.get("gameIndexBegin") == 0:
+                break
+            if page.get("gameIndexBegin", start) != start:
+                raise ValueError("Client ignored first-run page range")
+            games = page["games"]
+            reached_older_patch = False
+            for game in games:
+                patch = patch_number(game.get("gameVersion"))
+                if patch is None:
+                    continue
+                reached_older_patch |= patch < current_patch
+                if patch != current_patch or self.completed_at(game) > until:
+                    continue
+                identity = f"{game['platformId']}_{game['gameId']}"
+                if identity in seeded:
+                    continue
+                exists = (HERE / "cache/matches" / (identity + ".json")).exists()
+                if self.merge(game, current):
+                    (updated if exists else added).append(identity)
+                seeded.add(identity)
+            if reached_older_patch or len(games) < 100:
+                break
+            start += len(games)
+
+        report = {
+            "imported": len(added) + len(updated),
+            "status": "up_to_date",
+            "checkedAt": until,
+            "addedIds": added,
+            "updatedIds": updated,
+            "changedIds": sorted(seeded),
+        }
+        self.state.update(
+            bootstrapPending=False, summaryOnlyMatchIds=sorted(seeded), lastSync=report
+        )
+        _atomic_json(self.state_path, self.state)
+        return report
+
     def _refresh(self, *, force=False):
         until = time.time()
         # First open establishes a durable baseline, including while offline.
@@ -145,12 +226,16 @@ class ClientHistory:
                 if self.state.get("puuid") is None:
                     self.state.update(puuid=puuid, summonerId=current["summonerId"])
                     _atomic_json(self.state_path, self.state)
+                self._remember_summoner(current)
+            if self.state.get("bootstrapPending"):
+                return self._import_current_patch(current, until)
             if not force and until - self.state.get("lastRecent", 0) < (
                 5 if self.state.get("pendingGameId") else 30
             ):
                 return {"imported": 0, "status": "up_to_date", "skipped": True}
             if not self.bind_account:
                 current = self.request("/lol-summoner/v1/current-summoner")
+            name = summoner_name(current)
             if not self.bind_account and self.state.get("summonerId") not in (
                 None,
                 current["summonerId"],
@@ -158,13 +243,17 @@ class ClientHistory:
                 self.state = {}
                 self._initialize_sync(until)
                 self.state["summonerId"] = current["summonerId"]
+                self.state["summonerName"] = name
                 _atomic_json(self.state_path, self.state)
                 return self.state["lastSync"]
             self.state["summonerId"] = current["summonerId"]
+            if name:
+                self.state["summonerName"] = name
             since = self.state["syncSince"]
             start = 0
             count = 0
             known = set(self.state.get("syncMatchIds", []))
+            summary_only = set(self.state.get("summaryOnlyMatchIds", []))
             added = []
             updated = []
 
@@ -197,13 +286,14 @@ class ClientHistory:
                         completed <= self.state["initializedAt"]
                         or completed > until
                         or identity in known
+                        or identity in summary_only
                     ):
                         continue
                     merge_game(game)
                 if reached_cutoff or len(games) < 100:
                     break
                 start += len(games)
-            session_game, pending = self.session_game(known)
+            session_game, pending = self.session_game(known | summary_only)
             if session_game:
                 completed = self.completed_at(session_game)
                 identity = f"{session_game['platformId']}_{session_game['gameId']}"

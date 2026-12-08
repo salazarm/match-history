@@ -27,6 +27,7 @@ let backend;
 let closing = false;
 const startup = new AbortController();
 app.setName("Match History");
+const customFrame = app.isPackaged && process.platform === "win32";
 const supportsUpdates =
   app.isPackaged && process.platform === "win32" && !process.env.PORTABLE_EXECUTABLE_FILE;
 
@@ -62,6 +63,12 @@ else {
         title: "Match History",
         width: 1440,
         height: 1000,
+        ...(customFrame
+          ? {
+              titleBarStyle: "hidden",
+              titleBarOverlay: { color: "#010d16", symbolColor: "#c8aa6e", height: 36 },
+            }
+          : {}),
         minWidth: 1000,
         minHeight: 700,
         icon: path.join(root, "assets", "app-icon-256.png"),
@@ -72,6 +79,7 @@ else {
           nodeIntegration: false,
           contextIsolation: true,
           sandbox: true,
+          ...(customFrame ? { additionalArguments: ["--match-history-title-bar"] } : {}),
           ...(app.isPackaged ? { preload: path.join(__dirname, "preload.cjs") } : {}),
         },
       });

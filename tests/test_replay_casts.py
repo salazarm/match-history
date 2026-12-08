@@ -17,10 +17,41 @@ from match_history.replay.replay_casts import (
     _paired_control_events,
     _pyke_charge_releases,
     _spawned_projectile_flight,
+    _varying_ludens_repeats,
 )
 
 
 class ReplayCastTests(unittest.TestCase):
+    def test_ludens_repeat_chain_survives_observed_resistance_and_crit_changes(self):
+        damage = (100, 20, 20, 16, 16 / 1.14, 16 / 1.14)
+        hits = [{"time": 10 + index / 5, "amount": amount} for index, amount in enumerate(damage)]
+        frames = [[hit] for hit in hits]
+        combat = {
+            (1, "unscaledAbilityPower"): [(9, 100)],
+            (1, "abilityPowerMultiplierBonus"): [(9, 0)],
+            (1, "flatMagicPen"): [(9, 0)],
+            (1, "magicResistanceRemaining"): [(9, 1)],
+            (2, "magicResistance"): [(9, 100), (10.5, 150)],
+            (2, "maxHealth"): [(9, 1000)],
+            (2, "currentHealth"): [
+                (10.15, 350),
+                (10.25, 340),
+                (10.35, 330),
+                (10.45, 320),
+                (10.55, 310),
+                (10.65, 300),
+                (10.75, 290),
+                (10.85, 490),
+                (10.95, 500),
+                (11.05, 510),
+            ],
+        }
+        items = {(6655, 1): [(9, True)], (4645, 1): [(9, True)], (3143, 2): [(9, True)]}
+        self.assertEqual(_varying_ludens_repeats(frames, combat, items, 1, 2), hits)
+        self.assertEqual(_varying_ludens_repeats(frames, combat, items | {(3143, 2): []}, 1, 2), [])
+        frames[4].append(dict(hits[4]))
+        self.assertEqual(_varying_ludens_repeats(frames, combat, items, 1, 2), [])
+
     def test_mark_releases_count_as_skillshots_with_only_unobstructed_expiries_missed(self):
         casts = [
             {"participantId": 1, "time": 10},

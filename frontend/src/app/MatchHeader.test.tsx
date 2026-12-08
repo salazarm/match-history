@@ -9,12 +9,16 @@ import { MatchDataSchema } from "../domain/model";
 import { MatchHeader } from "./MatchHeader";
 import { useUiStore } from "./store";
 
-vi.mock("../api/client", () => ({ getMatch: vi.fn(), playSavedReplay: vi.fn() }));
+vi.mock("../api/client", () => ({
+  getMatch: vi.fn(),
+  getSummoner: vi.fn(async () => ({ name: "DetectedPlayer#NA1" })),
+  playSavedReplay: vi.fn(),
+}));
 beforeEach(() => {
   vi.mocked(playSavedReplay).mockReset();
   useUiStore.setState({ toasts: [] });
 });
-it("shows date and mode without damage counts or replay identifiers", () => {
+it("shows the detected summoner, date and mode without replay identifiers", async () => {
   const client = new QueryClient();
   const data = MatchDataSchema.parse({
     matchId: "NA1_123",
@@ -51,6 +55,7 @@ it("shows date and mode without damage counts or replay identifiers", () => {
     </QueryClientProvider>,
   );
   const header = screen.getByTestId("app-header");
+  expect(await within(header).findByText("DetectedPlayer#NA1")).toBeTruthy();
   expect(within(header).getByText("ARAM: Mayhem · Howling Abyss")).toBeTruthy();
   expect(header.textContent).not.toContain("damage totals matched");
   expect(header.querySelector("time")?.getAttribute("datetime")).toBe(data.playedAt);

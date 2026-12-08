@@ -3,7 +3,7 @@ import { useCatalog, useMatchStats } from "../../api/resources";
 import { Portrait } from "../../components/Portrait";
 import type { Catalog, MatchData, Player, TimeRange } from "../../domain/model";
 import { AssetIcon, type AssetKind, AugmentList, assetStatistics } from "./AssetIcon";
-import { AugmentSlots, orderedAugmentIds } from "./AugmentSlots";
+import { AugmentSlots, orderedAugmentIds, splitLoadoutAugments } from "./AugmentSlots";
 import { FinalStats } from "./FinalStats";
 import { OverviewTimeline } from "./OverviewTimeline";
 import { createOverviewProjection } from "./overviewProjection";
@@ -234,9 +234,27 @@ export function Overview({
   const teams = [...new Set(data.players.map((player) => player.team))];
   const player = data.players.find((person) => person.id === selected),
     detail = player ? byId.get(player.id) : undefined;
-  const playerAugments = player
-    ? orderedAugmentIds(detail?.augments, data, player.id, moment.time)
-    : [];
+  const { augments: playerAugments, empowerments: playerEmpowerments } = splitLoadoutAugments(
+    player ? orderedAugmentIds(detail?.augments, data, player.id, moment.time) : [],
+  );
+  const stickerStats = data.augmentTrackers?.provenance?.heartsteelStickers?.observations
+    .find((entry) => entry.participantId === player?.id)
+    ?.samples.findLast((sample) => sample.time <= moment.time)?.stats;
+  const stickerTotals = (
+    [
+      ["attackDamage", "attack damage", ""],
+      ["abilityPower", "ability power", ""],
+      ["abilityHaste", "ability haste", ""],
+      ["attackSpeed", "attack speed", "%"],
+      ["statAnvils", "stat anvils granted", ""],
+      ["extraLevels", "levels and level cap", ""],
+      ["health", "health", ""],
+      ["omnivamp", "omnivamp", "%"],
+    ] as const
+  ).flatMap(([stat, label, unit]) => {
+    const value = stickerStats?.[stat];
+    return value ? [`+${number(value)}${unit} ${label}`] : [];
+  });
   const earlierItems =
     range && player
       ? [
@@ -596,6 +614,29 @@ export function Overview({
                       time={moment.time}
                       from={range?.from}
                     />
+                  </section>
+                )}
+                {playerEmpowerments.length > 0 && (
+                  <section>
+                    <h4>Pentakill map empowerments</h4>
+                    <AugmentList
+                      ids={playerEmpowerments}
+                      participantId={player.id}
+                      catalog={catalog}
+                      data={assetData}
+                      time={moment.time}
+                      from={range?.from}
+                    />
+                  </section>
+                )}
+                {stickerTotals.length > 0 && (
+                  <section>
+                    <h4>HEARTSTEEL stickers</h4>
+                    <ul>
+                      {stickerTotals.map((label) => (
+                        <li key={label}>{label}</li>
+                      ))}
+                    </ul>
                   </section>
                 )}
                 <section>

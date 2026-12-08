@@ -14,3 +14,7 @@ contextBridge.exposeInMainWorld("matchHistorySettings", {
   read: () => ipcRenderer.invoke("settings:read"),
   change: (request) => ipcRenderer.invoke("settings:change", request),
 });
+
+if (process.argv.includes("--match-history-title-bar")) {
+  contextBridge.exposeInMainWorld("matchHistoryTitleBar", true);
+}

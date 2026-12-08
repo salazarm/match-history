@@ -45,6 +45,8 @@ AP_SCALING_COEFFICIENTS = {
 }
 BEES = 3086
 EN_PASSANT = 2098
+GET_JINXED = 3004
+GET_JINXED_ROCKET = 121552196
 EN_PASSANT_COUNT = 143110884
 BEES_COOLDOWN = 81949022
 BEES_DAMAGE_TICKS = (34, 42, 49, 57)
@@ -634,11 +636,49 @@ def matched_vital_shield_damage(document, acquisitions, combat, marked, incoming
     }
 
 
-def estimated_en_passant_healing(document, indices, combat, non_champion_damage):
-    if not indices:
+def confirmed_vital_activations_without_damage(document, acquisitions, buffs, markers, indices):
+    starts, resets = defaultdict(set), defaultdict(list)
+    for row in acquisitions:
+        owner, augment, time = row["participantId"], row["augmentId"], row["firstObservedAt"]
+        if augment == EN_PASSANT:
+            starts[owner].add(time)
+        elif augment in PANDORA_IDS:
+            resets[owner].append(time)
+
+    counts = {
+        (round(time, 3), owner)
+        for time, added, owner, _, effect, source in buffs
+        if added and owner == source and effect == EN_PASSANT_COUNT
+    }
+    covered = defaultdict(list)
+    for index in indices:
+        hit = document["damage"]["events"][index]
+        covered[hit["source"]].append(hit["time"])
+
+    activations = []
+    for time, owner in sorted(markers & counts):
+        if len(starts[owner]) != 1:
+            continue
+        start = next(iter(starts[owner]))
+        if time < start or any(start <= reset <= time for reset in resets[owner]):
+            continue
+        if any(abs(time - hit_time) <= 0.034 for hit_time in covered[owner]):
+            continue
+        activations.append({"participantId": owner, "time": time})
+    return activations
+
+
+def estimated_en_passant_healing(
+    document, indices, combat, non_champion_damage, marker_activations=()
+):
+    if not indices and not marker_activations:
         return []
     damage = document["damage"]["events"]
     vitals = Counter((damage[index]["source"], damage[index]["time"]) for index in indices)
+    marker_vitals = {
+        (row["participantId"], row["time"]) for row in marker_activations
+    } - vitals.keys()
+    vitals.update(marker_vitals)
     owners = {owner for owner, _ in vitals}
     incoming, outgoing = defaultdict(list), defaultdict(list)
     for hit in chain(damage, non_champion_damage):
@@ -674,7 +714,24 @@ def estimated_en_passant_healing(document, indices, combat, non_champion_damage)
         if level < 0:
             continue
         base = 50 + 150 * (levels[owner][level][1] - 1) / 17
-        if at - before > 0.2:
+        if (owner, at) in marker_vitals:
+            if at - before > 0.2 or prior + 1 >= len(health):
+                continue
+            after, restored = health[prior + 1]
+            if (
+                restored is None
+                or after - at > 0.1
+                or caps[cap][0] > before
+                or levels[owner][level][0] > before
+                or bisect_right(times, before) != bisect_right(times, after)
+                or bisect_right(outgoing[owner], before) != bisect_right(outgoing[owner], after)
+            ):
+                continue
+            missing = max(0, caps[cap][1] - current)
+            estimate = min(missing, base + 0.05 * missing)
+            if not estimate or abs(restored - current - estimate) > 0.1 * estimate:
+                continue
+        elif at - before > 0.2:
             if count != 1 or prior == 0 or prior + 1 >= len(health):
                 continue
             earlier, previous = health[prior - 1]
@@ -1414,6 +1471,48 @@ def _biggest_snowball_damage(document, casts, lifetimes):
     return bonus_indices
 
 
+def _get_jinxed_eliminations(document, observations):
+    """Count owner-credited kills with an isolated rocket hit and an agreeing recap."""
+    credited_hits = defaultdict(list)
+    for hit in document["damage"]["events"]:
+        if hit["amount"] > 0:
+            credited_hits[hit["source"], hit["target"]].append(hit["time"])
+    for times in credited_hits.values():
+        times.sort()
+
+    by_victim = defaultdict(list)
+    for event in document.get("eliminations", {}).get("events", ()):
+        by_victim[event["victim"]].append(event)
+
+    result = {}
+    for owner, augments in observations.items():
+        witnessed = set()
+        for amount, effect, target, time in augments.get(GET_JINXED, ()):
+            if effect != GET_JINXED_ROCKET:
+                continue
+            for event in by_victim[target]:
+                if event["killer"] != owner or abs(event["time"] - time) > 0.002:
+                    continue
+                times = credited_hits[owner, target]
+                if (
+                    bisect_right(times, event["time"] + 0.002)
+                    - bisect_left(times, event["time"] - 0.002)
+                    != 1
+                ):
+                    continue
+                if any(
+                    row.get("participantId") == owner
+                    and (row.get("spellName") or "").lower() == "augment_getjinxed"
+                    and row.get("physicalDamage") == math.floor(amount)
+                    for row in event.get("damageReceived", ())
+                ):
+                    witnessed.add((event["time"], target))
+        if witnessed:
+            times = [time for time, _ in sorted(witnessed)]
+            result[owner, GET_JINXED] = (len(times), times[-1], times)
+    return result
+
+
 def analyze_augment_damage(
     document,
     *,
@@ -1542,6 +1641,10 @@ def analyze_augment_damage(
             if include_events:
                 attributions.append({"eventIndex": index, "augmentId": augment})
     players = []
+    if build == "16.23.841.8428" and any(
+        augments.get(GET_JINXED) for augments in observations.values()
+    ):
+        triggers.update(_get_jinxed_eliminations(document, observations))
     for identity, augments in selected.items():
         rows = []
         for augment in sorted(augments):

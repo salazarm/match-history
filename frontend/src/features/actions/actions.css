@@ -2,7 +2,7 @@
   display: flex;
   gap: 28px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 .actions-legend > div {
   display: flex;
@@ -22,7 +22,7 @@
   gap: 16px;
   align-items: center;
   flex-wrap: wrap;
-  margin: 12px 0;
+  margin: 6px 0;
 }
 .actions-filters > span {
   margin-left: auto;

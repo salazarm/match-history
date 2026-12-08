@@ -24,6 +24,7 @@ import { KillMap } from "../features/killmap/KillMap";
 import { Overview } from "../features/overview/Overview";
 import { Spikes } from "../features/spikes/Spikes";
 import { Stats } from "../features/stats/Stats";
+import { DesktopTitleBar } from "./DesktopTitleBar";
 import { MatchHeader } from "./MatchHeader";
 import { Settings } from "./Settings";
 import { type MatchTab, useUiStore } from "./store";
@@ -235,6 +236,8 @@ function MatchRoute() {
 export function App() {
   useImportEvents();
   const { pathname } = useLocation();
+  const desktopIndex =
+    window.matchHistoryTitleBar && (pathname === "/" || pathname === "/history.html");
   const previousMatch = useRef<string | null>(null);
   useEffect(() => {
     const route = /^\/matches\/(.+)\.html$/.exec(pathname);
@@ -246,10 +249,11 @@ export function App() {
   }, [pathname]);
   return (
     <ErrorBoundary>
-      <div className="app-shell">
-        <MatchHeader />
+      <DesktopTitleBar />
+      <div className={desktopIndex ? "app-shell desktop-history-shell" : "app-shell"}>
+        {!desktopIndex && <MatchHeader />}
         <UpdateBanner />
-        <main className="app-main">
+        <main className="app-main" aria-label={desktopIndex ? "Match history" : undefined}>
           <Routes>
             <Route path="/" element={<History />} />
             <Route path="/history.html" element={<History />} />

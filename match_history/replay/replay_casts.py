@@ -24,6 +24,7 @@ from match_history.analysis.augment_damage import (
     bees_damage_trains,
     big_brain_shield_breaks,
     big_brain_shield_grants,
+    confirmed_vital_activations_without_damage,
     estimated_big_brain_absorption,
     estimated_en_passant_healing,
     heavy_hitter_damage,
@@ -752,6 +753,7 @@ def _cast_rows(
     collect_snowball=False,
     collect_stormsurge=False,
     en_passant_players=(),
+    echo_ludens_items=(),
 ):
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
@@ -1416,6 +1418,9 @@ def _cast_rows(
         cast_id = f"xerath-q-open-{owner}-{start}"
         casts.append((cast_id, start, owner, XERATH_ARCANOPULSE))
     casts.sort(key=lambda row: row[1])
+    vital_markers = {
+        (time, owners[sender]) for time, sender in en_passant_proc_packets if sender in owners
+    }
     observations += (
         xerath_casts,
         nidalee_flights,
@@ -1433,14 +1438,11 @@ def _cast_rows(
             DAMAGE_PROFILES[BUILD].decoder,
             owners,
             en_passant_players,
-            {
-                (time, owners[sender])
-                for time, sender in en_passant_proc_packets
-                if sender in owners
-            },
+            vital_markers,
         )
         if en_passant_players
         else (set(), set(), {}),
+        vital_markers,
         replicated_damage_types(impact_damage_packets, owners)
         if collect_knights_vow or collect_stormsurge
         else {},
@@ -1551,6 +1553,8 @@ def _cast_rows(
         native_damage,
         owners,
         teams,
+        combat,
+        {(item, owner): windows for item, owner, windows in echo_ludens_items},
     )
     echoes.update(
         _area_echoes(casts, area_created, spawn_packets, native_damage, owners, teams, champions)
@@ -1587,7 +1591,9 @@ def _cast_rows(
     )
 
 
-def _wild_cards_echoes(casts, mixed, ordinary, collisions, damage, owners, teams):
+def _wild_cards_echoes(
+    casts, mixed, ordinary, collisions, damage, owners, teams, combat=None, items=None
+):
     if not mixed:
         return {}
     cast_ticks = defaultdict(set)
@@ -1640,7 +1646,15 @@ def _wild_cards_echoes(casts, mixed, ordinary, collisions, damage, owners, teams
                 if hit:
                     echo["damage"].append(hit)
         secondary = _wild_cards_secondary_damage(
-            profile, packets, source, owners, teams, cast_owners[identifier], echo["damage"]
+            profile,
+            packets,
+            source,
+            owners,
+            teams,
+            cast_owners[identifier],
+            echo["damage"],
+            combat,
+            items,
         )
         if secondary:
             echo["secondaryDamage"] = secondary
@@ -1702,7 +1716,80 @@ def _wild_cards_ludens_primary(profile, packets, source, owners, secondary):
     return inferred[0] if len(inferred) == 1 else []
 
 
-def _wild_cards_secondary_damage(profile, packets, source, owners, teams, owner, direct):
+def _varying_ludens_repeats(frames, combat, items, owner, target):
+    if any(len(frame) != 1 for frame in frames):
+        return []
+    chain = [frame[0] for frame in frames]
+    start, end = chain[0]["time"], chain[-1]["time"]
+    for item, holder in ((6655, owner), (SHADOWFLAME, owner), (3143, target)):
+        windows = items.get((item, holder), ())
+        slot = bisect_left(windows, start, key=lambda row: row[0]) - 1
+        if slot < 0 or not windows[slot][1]:
+            return []
+        if slot + 1 < len(windows) and windows[slot + 1][0] <= end:
+            return []
+
+    baseline = chain[0]["amount"] / 5
+    if any(abs(hit["amount"] - baseline) >= 0.02 for hit in chain[1:3]):
+        return []
+    if all(abs(hit["amount"] - baseline) < 0.02 for hit in chain[3:]):
+        return []
+
+    def observed(holder, field, at):
+        readings = combat.get((holder, field), ())
+        index = bisect_right(readings, at, key=lambda row: row[0]) - 1
+        if index >= 0 and at - readings[index][0] <= 65:
+            return readings[index][1]
+        return None
+
+    def inputs(at):
+        return (
+            observed(owner, "unscaledAbilityPower", at),
+            observed(owner, "abilityPowerMultiplierBonus", at),
+            observed(owner, "flatMagicPen", at),
+            observed(owner, "magicResistanceRemaining", at),
+        )
+
+    owner_inputs = inputs(chain[1]["time"])
+    base_mr = observed(target, "magicResistance", chain[1]["time"])
+    health = combat.get((target, "currentHealth"), ())
+    if base_mr is None or None in owner_inputs:
+        return []
+    _, _, flat, retain = owner_inputs
+    # Randuin reduces only Shadowflame's 20% crit bonus, by 30%.
+    critical = 1.14
+    base_scale = 100 + max(0, base_mr * retain - flat)
+    modifiers = []
+    for hit in chain[1:]:
+        at = hit["time"]
+        mr = observed(target, "magicResistance", at)
+        maximum = observed(target, "maxHealth", at)
+        index = bisect_right(health, at, key=lambda row: row[0])
+        if mr is None or not maximum or inputs(at) != owner_inputs:
+            return []
+        if not 0 < index < len(health):
+            return []
+        before, after = health[index - 1 : index + 1]
+        if at - before[0] > 0.15 or after[0] - at > 0.15:
+            return []
+        if before[1] is None or after[1] is None:
+            return []
+        allowed = {critical if sample[1] < 0.4 * maximum else 1 for sample in (before, after)}
+        base = baseline * base_scale / (100 + max(0, mr * retain - flat)) / critical
+        matches = [modifier for modifier in allowed if abs(hit["amount"] - base * modifier) < 0.02]
+        if len(matches) != 1:
+            return []
+        modifiers.append(matches[0])
+    if modifiers[:2] != [critical, critical] or modifiers[-1] != 1:
+        return []
+    if modifiers != sorted(modifiers, reverse=True):
+        return []
+    return chain
+
+
+def _wild_cards_secondary_damage(
+    profile, packets, source, owners, teams, owner, direct, combat=None, items=None
+):
     targets = Counter(hit["targetId"] for hit in direct)
     result = []
     for hit in direct:
@@ -1730,6 +1817,14 @@ def _wild_cards_secondary_damage(profile, packets, source, owners, teams, owner,
                     if damage and damage["targetId"] == target:
                         matches.append(damage)
             frames.append(matches)
+        varying = (
+            _varying_ludens_repeats(frames, combat, items, owner, target)
+            if combat and items
+            else []
+        )
+        if varying:
+            result.extend(varying)
+            continue
         chains = []
         for anchor in frames[0]:
             chain_hits = [anchor]
@@ -2885,6 +2980,15 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
             )
             else {}
         )
+        echo_ludens_items = ()
+        if any(champion == "TwistedFate" for _, _, champion, _ in roster) and any(
+            row["augmentId"] == 2062 for row in acquisitions
+        ):
+            echo_ludens_items = tuple(
+                (item, owner, tuple(windows))
+                for item in (6655, SHADOWFLAME, 3143)
+                for owner, windows in item_inventory_changes(document, item).items()
+            )
         energized_inventory = {
             item: history
             for item in ENERGIZED_ITEMS
@@ -2992,6 +3096,7 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
             or unending_inventory
             or vow_inventory
             or shadowflame_inventory
+            or echo_ludens_items
         ):
             combat_players.update(pid for pid, _, _, _ in roster)
         combat_players.update(
@@ -3096,9 +3201,11 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
                 or mad_scientist_owners
                 or steadfaster_owners
                 or shadowflame_inventory
+                or echo_ludens_items
                 or bloodthirster_inventory
             ),
             bloodthirster_players=tuple(sorted(bloodthirster_inventory)),
+            echo_ludens_items=echo_ludens_items,
             collect_heartsteel=bool(heartsteel_inventory),
             collect_boom_bass=bool(boom_windows),
             collect_frozen_heart=bool(frozen_heart_inventory),
@@ -3183,6 +3290,7 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
         cassiopeia_upgrades,
         pyke_casts,
         paired_en_passant,
+        vital_markers,
         native_damage_types,
         native_wooglet,
         recursion_timers,
@@ -3487,6 +3595,9 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
         document, acquisitions, combat, marked_vitals, vital_incoming, matched_vitals
     )
     en_passant_indices = sorted(matched_vitals | shielded_vitals.keys())
+    marker_activations = confirmed_vital_activations_without_damage(
+        document, acquisitions, timed_augment_buffs, vital_markers, en_passant_indices
+    )
     return {
         "status": "available",
         "recordedItemTrackers": item_trackers,
@@ -3506,8 +3617,9 @@ def replay_casts(document, root, *, heavy_hitter_attacks=None):
             document, bloodthirster_inventory, combat, non_champion_damage
         ),
         "enPassantIndices": en_passant_indices,
+        "enPassantMarkerActivations": marker_activations,
         "enPassantHealing": estimated_en_passant_healing(
-            document, en_passant_indices, combat, non_champion_damage
+            document, en_passant_indices, combat, non_champion_damage, marker_activations
         ),
         "enPassantShieldDamage": [
             {

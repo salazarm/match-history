@@ -1,3 +1,4 @@
+import json
 import pathlib
 import tempfile
 import unittest
@@ -7,6 +8,47 @@ import match_history.league.client_history as client_history
 
 
 class ClientHistoryTests(unittest.TestCase):
+    def test_fresh_desktop_profile_imports_only_current_patch_as_summaries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            state = root / "state.json"
+            client = client_history.ClientHistory(state_path=state, bind_account=True)
+            current = {"summonerId": 42, "puuid": "local-test"}
+            game = {
+                "platformId": "NA1",
+                "gameId": 1,
+                "gameVersion": "16.23.123.456",
+                "gameCreation": 800000,
+                "gameDuration": 100,
+                "participantIdentities": [],
+                "participants": [],
+            }
+            older = {**game, "gameId": 2, "gameVersion": "16.22.999.1"}
+            history = {"games": {"games": [game, older]}}
+            client.session_game = Mock(return_value=(None, None))
+            with (
+                patch.object(client_history.time, "time", return_value=1000),
+                patch.object(client_history, "HERE", root),
+                patch.object(client, "request") as request,
+            ):
+                self.assertEqual(client.refresh()["status"], "baseline_recorded")
+                request.side_effect = OSError("offline")
+                self.assertEqual(client.refresh()["status"], "client_offline")
+                request.side_effect = [current, {"gameVersion": "16.23.888.1"}, history]
+                self.assertEqual(client.refresh()["changedIds"], ["NA1_1"])
+            document = json.loads((root / "cache/matches/NA1_1.json").read_text())
+            self.assertEqual(document["damage"]["validation"]["status"], "not_run")
+            self.assertFalse((root / "cache/matches/NA1_2.json").exists())
+            reopened = client_history.ClientHistory(state_path=state, bind_account=True)
+            self.assertEqual(reopened.state["syncMatchIds"], [])
+            self.assertEqual(reopened.state["summaryOnlyMatchIds"], ["NA1_1"])
+            with (
+                patch.object(reopened, "session_game", return_value=(None, None)),
+                patch.object(reopened, "request", side_effect=[current, history]) as request,
+            ):
+                self.assertEqual(reopened.refresh(force=True)["imported"], 0)
+                self.assertEqual(request.call_count, 2)
+
     def test_second_profile_connects_explicitly_and_rejects_a_different_account(self):
         with tempfile.TemporaryDirectory() as directory:
             state = pathlib.Path(directory) / "state.json"
