@@ -46,6 +46,30 @@ def write_replay(path, *, kills=3, build="16.23.841.8428", truncated=False, load
 
 
 class ReplayLibraryTests(unittest.TestCase):
+    def test_archived_rows_reuse_unchanged_summaries_and_notice_file_changes(self):
+        from unittest.mock import patch
+
+        import match_history.storage.library as module
+
+        write_replay(self.replays / "NA1-1.rofl")
+        library = self.library()
+        library.refresh(match_ids={"NA1_1"})
+        library.refresh(match_ids=set())
+        cached = library.matches_dir / "NA1_1.json"
+        with patch.object(module, "_read_json", wraps=module._read_json) as read:
+            library.refresh(match_ids=set())
+            self.assertNotIn(cached, [call.args[0] for call in read.call_args_list])
+
+        document = json.loads(cached.read_text(encoding="utf-8"))
+        document["summary"]["participants"][0]["kills"] = 7
+        module.publish_match(cached, document)
+        library.refresh(match_ids=set())
+        self.assertEqual(self.index()["matches"][0]["summary"]["participants"][0]["kills"], 7)
+
+        cached.unlink()
+        library.refresh(match_ids=set())
+        self.assertEqual(self.index()["matches"], [])
+
     def test_local_loadout_backfill_preserves_replay_and_does_not_decode(self):
         from unittest.mock import Mock
 

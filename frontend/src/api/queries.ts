@@ -31,6 +31,7 @@ export const matchQuery = (id: string) =>
   queryOptions({
     queryKey: matchKey(id),
     queryFn: ({ signal }) => getMatch(id, signal),
+    gcTime: 2 * 60 * 1000,
     staleTime: Infinity,
     retry,
   });

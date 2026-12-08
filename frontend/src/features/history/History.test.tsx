@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { syncHistory } from "../../api/client";
+import { getMatch, syncHistory } from "../../api/client";
 import { useUiStore } from "../../app/store";
 import { HistorySchema } from "../../domain/model";
 import { filterHistory, History, IndividualRow } from "./History";
@@ -90,6 +90,21 @@ function mount() {
   );
 }
 describe("history", () => {
+  it("shows portraits without loading every match report", async () => {
+    vi.mocked(getMatch).mockClear();
+    mount();
+    const row = screen.getAllByTestId("history-row")[0];
+    if (!row) throw new Error("Missing history row");
+    expect(screen.getAllByRole("img", { name: "Ashe" })[0]?.getAttribute("src")).toBe(
+      "/assets/champions/Ashe.png",
+    );
+    fireEvent.pointerEnter(row);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 175)));
+    expect(getMatch).not.toHaveBeenCalled();
+    fireEvent.focus(within(row).getByRole("link", { name: "Match details" }));
+    await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(getMatch).mock.calls[0]?.[0]).toBe("NA1_1");
+  });
   it("reports exactly what an explicit sync refreshed", async () => {
     vi.mocked(syncHistory).mockReturnValue(
       Effect.succeed({ addedIds: ["NA1_18"], changedIds: ["NA1_1"] }),

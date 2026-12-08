@@ -267,6 +267,7 @@ class ReplayLibrary:
     def __init__(self, output_dir, replay_dirs, decoder=None):
         self._refresh_lock = threading.RLock()
         self._index_lock = threading.RLock()
+        self._archived_rows = {}
         self.output_dir = Path(output_dir).resolve()
         self.replay_dirs = tuple(
             dict.fromkeys([*(Path(p).resolve() for p in replay_dirs), self.output_dir / "replays"])
@@ -474,6 +475,32 @@ class ReplayLibrary:
         files = self.state["files"]
         indexed = {}
         seen_sources = set()
+        from match_history.analysis.augment_damage import REVISION as AUGMENT_REVISION
+        from match_history.analysis.ks import REVISION, analyze_ks
+        from match_history.analysis.spikes import REVISION as SPIKE_REVISION
+        from match_history.analysis.spikes import analyze_spikes
+
+        def index_document(document, metadata):
+            match_id = document["matchId"]
+            if match_ids is None or match_id in match_ids:
+                if (
+                    document.get("analysis", {}).get("augmentDamage", {}).get("revision")
+                    != AUGMENT_REVISION
+                ):
+                    publish_match(self.matches_dir / f"{match_id}.json", document)
+                if (
+                    document.get("damage", {}).get("representation") != "samples"
+                    and document.get("analysis", {}).get("spikeRevision") != SPIKE_REVISION
+                ):
+                    document.setdefault("analysis", {}).update(
+                        spikes=analyze_spikes(document), spikeRevision=SPIKE_REVISION
+                    )
+                    publish_match(self.matches_dir / f"{match_id}.json", document)
+                if document.get("analysis", {}).get("ks", {}).get("revision") != REVISION:
+                    document.setdefault("analysis", {})["ks"] = analyze_ks(document)
+                    publish_match(self.matches_dir / f"{match_id}.json", document)
+            return _history_row(document, metadata, _timeline_available(document))
+
         for directory in self.replay_dirs:
             if not directory.is_dir():
                 continue
@@ -682,9 +709,7 @@ class ReplayLibrary:
                         "detailsRevision": FOOTER_DETAILS_REVISION,
                     }
                     metadata = {"savedAt": _utc(after.st_mtime), "sourceCount": 1}
-                    if match_id in indexed:
-                        metadata["sourceCount"] = indexed[match_id][1]["sourceCount"] + 1
-                    indexed[match_id] = (document, metadata)
+                    indexed[match_id] = (index_document(document, metadata), metadata)
                 except (
                     OSError,
                     ValueError,
@@ -707,45 +732,41 @@ class ReplayLibrary:
                         {"file": path.name, "stage": "import", "error": message}
                     )
 
-        # Imported matches remain in the archive when a source file moves or disappears.
+        # Archived matches stay visible after the original replay disappears.
+        archived_rows = {}
         for cache_path in self.matches_dir.glob("*.json"):
+            if cache_path.stem in indexed:
+                continue
+            try:
+                info = cache_path.stat()
+            except OSError:
+                continue
+            fingerprint = (info.st_size, info.st_mtime_ns, info.st_ino)
+            cached = self._archived_rows.get(cache_path)
+            if cached and cached[0] == fingerprint:
+                _, checked, row, metadata = cached
+                match_id = row["matchId"]
+                if checked or (match_ids is not None and match_id not in match_ids):
+                    if match_id not in indexed:
+                        archived_rows[cache_path] = cached
+                        indexed[match_id] = (row, metadata)
+                    continue
             document = _read_json(cache_path, {})
             match_id = document.get("matchId")
-            if document.get("schema") == SCHEMA and match_id and match_id not in indexed:
-                metadata = self.state["matches"].get(
-                    match_id,
-                    {"savedAt": document.get("source", {}).get("processedAt"), "sourceCount": 0},
-                )
-                indexed[match_id] = (document, metadata)
-
-        from match_history.analysis.augment_damage import REVISION as AUGMENT_REVISION
-        from match_history.analysis.ks import REVISION, analyze_ks
-        from match_history.analysis.spikes import REVISION as SPIKE_REVISION
-        from match_history.analysis.spikes import analyze_spikes
-
-        for match_id, (document, metadata) in indexed.items():
-            if match_ids is not None and match_id not in match_ids:
+            if document.get("schema") != SCHEMA or not match_id or match_id in indexed:
                 continue
-            if (
-                document.get("analysis", {}).get("augmentDamage", {}).get("revision")
-                != AUGMENT_REVISION
-            ):
-                publish_match(self.matches_dir / f"{match_id}.json", document)
-            if (
-                document.get("damage", {}).get("representation") != "samples"
-                and document.get("analysis", {}).get("spikeRevision") != SPIKE_REVISION
-            ):
-                document.setdefault("analysis", {}).update(
-                    spikes=analyze_spikes(document), spikeRevision=SPIKE_REVISION
-                )
-                publish_match(self.matches_dir / f"{match_id}.json", document)
-            if document.get("analysis", {}).get("ks", {}).get("revision") != REVISION:
-                document.setdefault("analysis", {})["ks"] = analyze_ks(document)
-                publish_match(self.matches_dir / f"{match_id}.json", document)
+            metadata = self.state["matches"].get(
+                match_id,
+                {"savedAt": document.get("source", {}).get("processedAt"), "sourceCount": 0},
+            )
+            row = index_document(document, metadata)
+            checked = match_ids is None or match_id in match_ids
+            archived_rows[cache_path] = (fingerprint, checked, row, metadata)
+            indexed[match_id] = (row, metadata)
+        self._archived_rows = archived_rows
         rows = []
-        for match_id, (document, metadata) in indexed.items():
-            graph_ready = _timeline_available(document)
-            rows.append(_history_row(document, metadata, graph_ready))
+        for match_id, (row, metadata) in indexed.items():
+            rows.append(row)
             self.state["matches"][match_id] = metadata
         rows.sort(
             key=lambda row: row["summary"].get("playedAt") or row.get("savedAt") or "", reverse=True

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Effect, Exit, Semaphore } from "effect";
+import { Effect, Semaphore } from "effect";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useShallow } from "zustand/react/shallow";
@@ -78,12 +78,7 @@ export const IndividualRow = memo(function IndividualRow({
     max = Math.max(1, ...row.summary.participants.map((p) => p.championDamage));
   const result = self ? (self.win ? "Victory" : "Defeat") : "Match";
   return (
-    <article
-      data-testid="history-row"
-      className={`history-row history-${result.toLowerCase()}`}
-      onPointerEnter={() => onWarm(row.matchId)}
-      onFocus={() => onWarm(row.matchId)}
-    >
+    <article data-testid="history-row" className={`history-row history-${result.toLowerCase()}`}>
       <div className="history-result">
         <strong>{result}</strong>
         <span>{clock(row.summary.durationSeconds)}</span>
@@ -183,7 +178,6 @@ export function History() {
   const list = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null),
     scrollFrame = useRef(0),
-    warmed = useRef(new Set<string>()),
     [warmPermits] = useState(() => Semaphore.makeUnsafe(2));
   const filtered = useMemo(
     () =>
@@ -198,54 +192,22 @@ export function History() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 15)),
     page = Math.min(view.page, pageCount - 1),
     rows = useMemo(() => filtered.slice(page * 15, page * 15 + 15), [filtered, page]);
-  const warm = useCallback(
-    (id: string) =>
-      warmPermits.withPermits(1)(
-        Effect.uninterruptible(
-          Effect.suspend(() => {
-            if (warmed.current.has(id)) return Effect.void;
-            warmed.current.add(id);
-            return Effect.tryPromise(() => client.prefetchQuery(matchQuery(id))).pipe(
-              Effect.flatMap(() => {
-                const data = client.getQueryData(matchQuery(id).queryKey);
-                if (data && catalog.data) return warmMatch(data, catalog.data);
-                return Effect.sync(() => {
-                  warmed.current.delete(id);
-                });
-              }),
-              Effect.onExit((exit) =>
-                Effect.sync(() => {
-                  if (Exit.isFailure(exit)) warmed.current.delete(id);
-                }),
-              ),
-              Effect.ignore,
-            );
-          }),
-        ),
-      ),
-    [client, catalog.data, warmPermits],
-  );
   const warmRow = useCallback(
     (id: string) => {
-      Effect.runFork(warm(id));
-    },
-    [warm],
-  );
-  useEffect(() => {
-    const controller = new AbortController();
-    Effect.runFork(
-      Effect.sleep("150 millis").pipe(
-        Effect.andThen(
-          Effect.forEach(rows, (row) => warm(row.matchId), {
-            concurrency: 2,
-            discard: true,
+      const query = matchQuery(id);
+      Effect.runFork(
+        Effect.tryPromise(() => client.prefetchQuery(query)).pipe(
+          Effect.flatMap(() => {
+            const data = client.getQueryData(query.queryKey);
+            return data && catalog.data ? warmMatch(data, catalog.data) : Effect.void;
           }),
+          warmPermits.withPermits(1),
+          Effect.ignore,
         ),
-      ),
-      { signal: controller.signal },
-    );
-    return () => controller.abort();
-  }, [rows, warm]);
+      );
+    },
+    [client, catalog.data, warmPermits],
+  );
   const loaded = !!query.data;
   useLayoutEffect(() => {
     if (loaded && list.current) list.current.scrollTop = useUiStore.getState().history.scroll;
