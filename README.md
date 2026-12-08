@@ -1,10 +1,31 @@
 # Match History
 
-A Windows desktop app for exploring League of Legends match history and replay
-analysis. The interface is built with React and TypeScript and is shared by the
-browser and Electron desktop app.
+See what your items and augments contributed after a League of Legends match.
+Match History is a free Windows app for reviewing your scoreboard, fights, and saved replays.
 
-[Download the latest Windows app](https://github.com/salazarm/match-history/releases/latest)
+**[Download Match History for Windows x64](https://github.com/salazarm/match-history/releases/latest)**
+
+![Match History scoreboard with a Heartsteel tooltip showing 2,400 health from Weapon of Destiny and 6,138 total item health](docs/screenshots/heartsteel.webp)
+
+## What you can see beyond the League client scoreboard
+
+| Feature | What you can review |
+| --- | --- |
+| **Item stats** | See what an item contributed. Heartsteel can show stack health, Weapon of Destiny health, and total item health in the same tooltip. |
+| **Augment stats** | See recorded counters and replay-derived gains, including which item Weapon of Destiny upgraded and what stats it granted. |
+| **Damage over time** | Follow cumulative damage, damage by interval, or individual hits. Filter by team or champion and inspect eliminations alongside the graph. |
+| **Kill map** | See where kills happened, filter the map to part of the match, and inspect individual events. |
+| **Advanced statistics** | Compare team K/D/A, champion damage, healing, shielding, gold, and other match stats. Scrub the overview back to see the scoreboard at a recorded time. |
+| **Local match history** | Browse saved matches offline. The app keeps a local replay archive and can reprocess it as analysis improves. |
+| **Source on GitHub** | Inspect the source and build the app yourself. The project source license is still undecided. |
+
+Detailed replay stats depend on the game build and what the replay recorded.
+
+[Damage over time](docs/screenshots/damage-over-time.webp) · [Kill map](docs/screenshots/kill-map.webp) · [Advanced statistics](docs/screenshots/advanced-statistics.webp) · [Augment tooltip](docs/screenshots/weapon-of-destiny.webp)
+
+![Champion damage over time with separate blue and red elimination timelines](docs/screenshots/damage-over-time.webp)
+
+![Team-colored kill markers on the Howling Abyss map](docs/screenshots/kill-map.webp)
 
 ## Use the app
 
@@ -15,11 +36,6 @@ Keep League of Legends running and signed in to sync games and download replays.
 First launch records a sync baseline. Later refreshes import games completed since
 the last successful sync. Use **Download & Analyze** to process a listed older game.
 Download limits and unavailable replays are reported in the app.
-
-The app includes damage graphs, elimination timelines, an advanced scoreboard and
-statistics, a kill map, an action timeline, spike analysis, and item/augment tooltips.
-Detailed replay features depend on verified support for the replay's exact build.
-Recorded zeroes and missing observations are kept distinct.
 
 Use the overview timeline to inspect all ten champions at a recorded point in the
 match. The **Final stats** view compares observed champion attributes by team.
