@@ -31,6 +31,7 @@ function createResourceHandler(root, getOrigin, fetchBackend, record = () => {})
       const shell =
         pathname === "/" ||
         pathname === "/history.html" ||
+        pathname === "/settings.html" ||
         /^\/matches\/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})\.html$/.test(pathname);
       const name = shell ? "renderer/index.html" : pathname.slice(1);
       if (

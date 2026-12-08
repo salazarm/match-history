@@ -7,6 +7,29 @@ import match_history.league.client_history as client_history
 
 
 class ClientHistoryTests(unittest.TestCase):
+    def test_second_profile_connects_explicitly_and_rejects_a_different_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = pathlib.Path(directory) / "state.json"
+            client = client_history.ClientHistory(
+                state_path=state, bind_account=True, require_account_link=True
+            )
+            self.assertEqual(client.refresh()["status"], "baseline_recorded")
+            with patch.object(client, "request") as request:
+                self.assertEqual(client.refresh(force=True)["status"], "account_unbound")
+                request.assert_not_called()
+                request.return_value = {"summonerId": 42, "puuid": "first-account"}
+                client.connect_account()
+            before = state.read_bytes()
+            reopened = client_history.ClientHistory(
+                state_path=state, bind_account=True, require_account_link=True
+            )
+            with patch.object(
+                reopened, "request", return_value={"summonerId": 99, "puuid": "other-account"}
+            ) as request:
+                self.assertEqual(reopened.refresh(force=True)["status"], "account_mismatch")
+                request.assert_called_once_with("/lol-summoner/v1/current-summoner")
+            self.assertEqual(state.read_bytes(), before)
+
     def test_stale_history_list_still_imports_direct_session_result(self):
         with tempfile.TemporaryDirectory() as directory:
             client = self.client(directory)

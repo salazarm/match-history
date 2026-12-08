@@ -18,7 +18,9 @@ HERE = APP_ROOT
 
 
 class ClientHistory:
-    def __init__(self, *, state_path=None):
+    def __init__(self, *, state_path=None, bind_account=False, require_account_link=False):
+        self.bind_account = bind_account
+        self.require_account_link = require_account_link
         self._sync_lock = threading.RLock()
         self.state_path = (
             pathlib.Path(state_path)
@@ -58,7 +60,7 @@ class ClientHistory:
             "initializedAt": now,
             "lastRecent": now,
             "syncMatchIds": [],
-            **({"summonerId": self.state["summonerId"]} if self.state.get("summonerId") else {}),
+            **{key: self.state[key] for key in ("summonerId", "puuid") if self.state.get(key)},
         }
         self.state["lastSync"] = {
             "imported": 0,
@@ -110,18 +112,49 @@ class ClientHistory:
         with self._sync_lock:
             return self._refresh(force=force)
 
+    def connect_account(self):
+        with self._sync_lock:
+            if self.state.get("puuid"):
+                return
+            current = self.request("/lol-summoner/v1/current-summoner")
+            puuid, summoner_id = current["puuid"], current["summonerId"]
+            if not puuid or self.state.get("summonerId") not in (None, summoner_id):
+                raise ValueError("League is signed into another account.")
+            self.state.update(puuid=puuid, summonerId=summoner_id)
+            _atomic_json(self.state_path, self.state)
+
     def _refresh(self, *, force=False):
         until = time.time()
         # First open establishes a durable baseline, including while offline.
         if self._initialize_sync(until):
             return self.state["lastSync"]
-        if not force and until - self.state.get("lastRecent", 0) < (
-            5 if self.state.get("pendingGameId") else 30
-        ):
-            return {"imported": 0, "status": "up_to_date", "skipped": True}
         try:
-            current = self.request("/lol-summoner/v1/current-summoner")
-            if self.state.get("summonerId") not in (None, current["summonerId"]):
+            if self.bind_account:
+                if self.require_account_link and not self.state.get("puuid"):
+                    return {"imported": 0, "status": "account_unbound"}
+                current = self.request("/lol-summoner/v1/current-summoner")
+                puuid = current["puuid"]
+                linked = self.state.get("puuid")
+                if linked and linked != puuid:
+                    return {"imported": 0, "status": "account_mismatch"}
+                if linked is None and self.state.get("summonerId") not in (
+                    None,
+                    current["summonerId"],
+                ):
+                    return {"imported": 0, "status": "account_mismatch"}
+                if self.state.get("puuid") is None:
+                    self.state.update(puuid=puuid, summonerId=current["summonerId"])
+                    _atomic_json(self.state_path, self.state)
+            if not force and until - self.state.get("lastRecent", 0) < (
+                5 if self.state.get("pendingGameId") else 30
+            ):
+                return {"imported": 0, "status": "up_to_date", "skipped": True}
+            if not self.bind_account:
+                current = self.request("/lol-summoner/v1/current-summoner")
+            if not self.bind_account and self.state.get("summonerId") not in (
+                None,
+                current["summonerId"],
+            ):
                 self.state = {}
                 self._initialize_sync(until)
                 self.state["summonerId"] = current["summonerId"]

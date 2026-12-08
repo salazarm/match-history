@@ -32,7 +32,13 @@ Detailed replay stats depend on the game build and what the replay recorded.
 
 ## Use the app
 
-Download the `.exe` under **Assets** on the release page and open it on Windows x64.
+For automatic updates on Windows x64, download and run **Match-History-Setup** under **Assets**.
+On first launch, choose whether to enable automatic updates. They are checked by default.
+The app shows available updates. Choose **Update now** to install one immediately.
+With automatic updates enabled, downloads run in the background and install on app close. If you already use the portable app, close it before running the installer.
+The installed app uses the same local match library.
+
+The portable `Match-History-…-win-x64.exe` is also available. Download a newer copy to update the portable app.
 Python and Node are included where needed; you do not need to install development tools.
 Keep League of Legends running and signed in to sync games and download replays.
 
@@ -45,6 +51,14 @@ match. The **Final stats** view compares observed champion attributes by team.
 **Play replay** opens a verified saved replay through League; active games and
 matchmaking prevent playback. Leaving a match resets its detail view, while live
 analysis updates preserve the current view.
+
+## Settings and profiles
+
+Use **Settings** to change automatic updates, choose library and League installation folders,
+and create separate profiles for multiple League accounts. Switch to the new profile, sign in
+to the corresponding League account, and choose **Connect signed-in League account** in Settings.
+Linked profiles pause imports if League is signed into a different account. Changing the active profile
+or its folders restarts Match History.
 
 ## Your data
 

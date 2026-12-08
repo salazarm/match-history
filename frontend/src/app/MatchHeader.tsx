@@ -101,6 +101,11 @@ export function MatchHeader() {
           </button>
         </section>
       )}
+      {window.matchHistorySettings && (
+        <Link className="settings-link" to="/settings.html">
+          Settings
+        </Link>
+      )}
     </header>
   );
 }

@@ -23,9 +23,9 @@ function profileDirectory(appData) {
   fs.mkdirSync(profile, { recursive: true });
   return profile;
 }
-function prepareRuntime(resources, userData) {
+function prepareRuntime(resources, userData, library = path.join(userData, "library")) {
   const source = path.join(resources, "backend");
-  const root = path.join(userData, "library");
+  const root = library;
   const manifest = fs.readFileSync(path.join(source, "runtime-manifest.json"), "utf8");
   const marker = path.join(root, ".runtime-manifest.json");
   fs.mkdirSync(root, { recursive: true });

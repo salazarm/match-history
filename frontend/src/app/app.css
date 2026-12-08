@@ -476,3 +476,105 @@ small {
   opacity: 0.5;
   cursor: default;
 }
+
+.update-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  color: var(--cream);
+  background: var(--panel);
+  border-bottom: 1px solid var(--gold);
+}
+
+.update-banner button {
+  padding: 5px 12px;
+}
+
+.settings-link {
+  color: var(--gold);
+  margin-inline-start: auto;
+  align-self: center;
+}
+
+.settings-page {
+  width: 100%;
+  max-width: 760px;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.settings-page fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.settings-page section {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 12px 16px 16px;
+  margin-block: 12px;
+}
+
+.settings-page h3 {
+  margin-top: 0;
+}
+
+.settings-page button,
+.settings-page input:not([type="checkbox"]) {
+  margin-inline-end: 8px;
+}
+
+.settings-path {
+  overflow-wrap: anywhere;
+}
+
+.settings-profiles {
+  padding: 0;
+  list-style: none;
+}
+
+.settings-profiles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 6px;
+}
+
+.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cream);
+}
+
+.update-setup {
+  width: min(460px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--gold);
+  background: var(--panel);
+  color: inherit;
+}
+
+.update-setup::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.update-setup button {
+  display: block;
+  margin: 20px 0 0 auto;
+}
+
+.settings-profile-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -2,6 +2,8 @@
 
 Read `CONTRIBUTING.md` and `docs/architecture.md` before changing ownership boundaries.
 
+For renderer changes, apply the [Match History design skill](.agents/skills/match-history-design/SKILL.md) and inspect the result in the built app.
+
 ## Application boundaries
 
 - Keep the React Compiler enabled and the build coverage gate passing with zero skipped UI components. Do not bypass it with opt-out directives.

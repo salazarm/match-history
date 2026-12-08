@@ -1,0 +1,16 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("matchHistoryUpdates", {
+  current: () => ipcRenderer.invoke("updates:current"),
+  install: () => ipcRenderer.invoke("updates:install"),
+  subscribe: (notify) => {
+    const listener = (_event, state) => notify(state);
+    ipcRenderer.on("updates:state", listener);
+    return () => ipcRenderer.removeListener("updates:state", listener);
+  },
+});
+
+contextBridge.exposeInMainWorld("matchHistorySettings", {
+  read: () => ipcRenderer.invoke("settings:read"),
+  change: (request) => ipcRenderer.invoke("settings:change", request),
+});

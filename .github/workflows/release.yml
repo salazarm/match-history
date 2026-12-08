@@ -45,6 +45,14 @@ jobs:
         run: |
           $version = (Get-Content desktop/package.json | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag must match desktop/package.json version" }
+      - name: Verify Windows update feed
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/package.json | ConvertFrom-Json).version
+          $installer = "Match-History-Setup-$version-win-x64.exe"
+          $manifest = Get-Content desktop/dist/latest.yml -Raw
+          if ($manifest -notmatch [regex]::Escape($installer)) { throw "Update feed is missing the installer" }
+          if (!(Test-Path -LiteralPath "desktop/dist/$installer.blockmap")) { throw "Update blockmap is missing" }
       - name: Checksums
         shell: pwsh
         run: |
@@ -59,6 +67,8 @@ jobs:
           path: |
             desktop/dist/*.exe
             desktop/dist/SHA256SUMS.txt
+            desktop/dist/latest.yml
+            desktop/dist/*.blockmap
       - name: Publish tagged release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -66,5 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = @(Get-ChildItem desktop/dist/*.exe | ForEach-Object FullName)
+          $assets += @(Get-ChildItem desktop/dist/*.blockmap | ForEach-Object FullName)
+          $assets += (Resolve-Path desktop/dist/latest.yml).Path
           $assets += (Resolve-Path desktop/dist/SHA256SUMS.txt).Path
           gh release create "$env:GITHUB_REF_NAME" $assets --generate-notes

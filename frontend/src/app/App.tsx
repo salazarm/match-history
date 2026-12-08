@@ -15,6 +15,7 @@ import { useImportEvents, useMatch } from "../api/resources";
 import { queueAnalysis } from "../api/workflows";
 import { ProgressIndicator } from "../components/ProgressIndicator";
 import { Toasts } from "../components/Toasts";
+import { UpdateBanner } from "../components/UpdateBanner";
 import { MatchIdSchema } from "../domain/model";
 import { Actions } from "../features/actions/Actions";
 import { Graphs } from "../features/graphs/Graphs";
@@ -24,6 +25,7 @@ import { Overview } from "../features/overview/Overview";
 import { Spikes } from "../features/spikes/Spikes";
 import { Stats } from "../features/stats/Stats";
 import { MatchHeader } from "./MatchHeader";
+import { Settings } from "./Settings";
 import { type MatchTab, useUiStore } from "./store";
 import "./app.css";
 
@@ -246,10 +248,12 @@ export function App() {
     <ErrorBoundary>
       <div className="app-shell">
         <MatchHeader />
+        <UpdateBanner />
         <main className="app-main">
           <Routes>
             <Route path="/" element={<History />} />
             <Route path="/history.html" element={<History />} />
+            <Route path="/settings.html" element={<Settings />} />
             <Route path="/matches/:file" element={<MatchRoute />} />
             <Route
               path="*"

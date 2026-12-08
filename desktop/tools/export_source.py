@@ -29,6 +29,7 @@ SOURCE_DIRS = (
     "docs",
     ".github",
     ".vscode",
+    ".agents",
 )
 
 

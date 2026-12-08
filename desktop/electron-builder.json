@@ -11,6 +11,9 @@
     "runtime.cjs",
     "diagnostics.cjs",
     "protocol.cjs",
+    "preload.cjs",
+    "updates.cjs",
+    "settings.cjs",
     "package.json"
   ],
   "extraResources": [
@@ -26,6 +29,10 @@
       {
         "target": "portable",
         "arch": ["x64"]
+      },
+      {
+        "target": "nsis",
+        "arch": ["x64"]
       }
     ],
     "signAndEditExecutable": true,
@@ -34,6 +41,16 @@
   "portable": {
     "artifactName": "Match-History-${version}-win-x64.exe"
   },
-  "publish": null,
-  "compression": "normal"
+  "publish": {
+    "provider": "github",
+    "owner": "salazarm",
+    "repo": "match-history",
+    "releaseType": "release"
+  },
+  "compression": "normal",
+  "nsis": {
+    "artifactName": "Match-History-Setup-${version}-win-x64.exe",
+    "oneClick": true,
+    "perMachine": false
+  }
 }

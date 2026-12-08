@@ -1,7 +1,9 @@
 "use strict";
-const { app, BrowserWindow, dialog, Menu, protocol, net } = require("electron");
+const { app, BrowserWindow, dialog, Menu, protocol, net, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const { activeProfile, configureSettings, readSettings } = require("./settings.cjs");
+const { configureUpdates } = require("./updates.cjs");
 const { ensureBackend } = require("./backend.cjs");
 const { prepareRuntime, profileDirectory } = require("./runtime.cjs");
 const { createResourceHandler } = require("./protocol.cjs");
@@ -25,6 +27,8 @@ let backend;
 let closing = false;
 const startup = new AbortController();
 app.setName("Match History");
+const supportsUpdates =
+  app.isPackaged && process.platform === "win32" && !process.env.PORTABLE_EXECUTABLE_FILE;
 
 if (app.isPackaged) {
   app.setPath("userData", profileDirectory(app.getPath("appData")));
@@ -41,9 +45,9 @@ else {
   app
     .whenReady()
     .then(async () => {
-      if (app.isPackaged) {
-        root = prepareRuntime(process.resourcesPath, app.getPath("userData"));
-      }
+      const userData = app.getPath("userData");
+      const profile = app.isPackaged ? activeProfile(readSettings(userData)) : null;
+      if (profile) root = prepareRuntime(process.resourcesPath, userData, profile.library);
       protocol.handle(
         "match-history",
         createResourceHandler(
@@ -64,7 +68,12 @@ else {
         backgroundColor: "#010a13",
         autoHideMenuBar: true,
         show: false,
-        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+          ...(app.isPackaged ? { preload: path.join(__dirname, "preload.cjs") } : {}),
+        },
       });
       if (app.isPackaged) {
         const cacheVersion = path.join(app.getPath("userData"), ".asset-cache-version");
@@ -138,12 +147,34 @@ else {
         backend = await ensureBackend(root, {
           signal: startup.signal,
           port: app.isPackaged ? 8767 : 8766,
+          leagueDirectory: profile?.league,
+          requireAccountLink: Boolean(profile && profile.id !== "default"),
         });
         if (closing) {
           backend.stop();
           return;
         }
+        const updates = supportsUpdates
+          ? configureUpdates({
+              updater: require("electron-updater").autoUpdater,
+              window,
+              ipcMain,
+              profile: app.getPath("userData"),
+              record,
+            })
+          : null;
+        if (app.isPackaged)
+          configureSettings({
+            ipcMain,
+            app,
+            window,
+            dialog,
+            userData,
+            updates,
+            origin: backend.origin,
+          });
         await window.loadURL("match-history://app/history.html");
+        if (updates) updates.start();
       } catch (error) {
         record("startup-error", { message: error.message, stack: error.stack });
         if (!closing) dialog.showErrorBox("Match History could not start", error.message);

@@ -19,7 +19,10 @@ async function health(origin, root) {
   }
 }
 
-async function ensureBackend(root, { port = 8766, timeoutMs = 180000, signal } = {}) {
+async function ensureBackend(
+  root,
+  { port = 8766, timeoutMs = 180000, signal, leagueDirectory, requireAccountLink } = {},
+) {
   signal?.throwIfAborted();
   const origin = `http://127.0.0.1:${port}`;
   if (await health(origin, root)) return { origin, owned: false, stop() {} };
@@ -48,6 +51,8 @@ async function ensureBackend(root, { port = 8766, timeoutMs = 180000, signal } =
       stdio: ["ignore", log, log],
       env: {
         ...process.env,
+        ...(requireAccountLink ? { MATCH_HISTORY_REQUIRE_ACCOUNT_LINK: "1" } : {}),
+        ...(leagueDirectory ? { MATCH_HISTORY_LEAGUE_DIR: leagueDirectory } : {}),
         ...(fs.existsSync(embeddedPython)
           ? { MATCH_HISTORY_PACKAGED: "1", MATCH_HISTORY_STATE_DIR: path.join(root, "state") }
           : {}),

@@ -152,6 +152,18 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError, ValueError:
                 return self.send_json(400, {"error": "Invalid diagnostic"})
             return self.send_json(200, {"recorded": True})
+        if self.path == "/api/profile/connect":
+            if not getattr(self.server, "client", None) or not self.server.client.bind_account:
+                return self.send_json(
+                    404, {"error": "Account profiles are available in the desktop app."}
+                )
+            try:
+                self.server.client.connect_account()
+            except OSError, ValueError, KeyError, TypeError:
+                return self.send_json(
+                    409, {"error": "Open League and sign into the account for this profile."}
+                )
+            return self.send_json(200, {"connected": True})
         if self.path == "/api/sync":
             try:
                 result = self.server.sync_now()
@@ -163,6 +175,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(
                     503,
                     {"error": "Could not sync with League. Keep the client running and signed in."},
+                )
+            if result.get("status") == "account_unbound":
+                return self.send_json(
+                    409, {"error": "Connect this profile to an account in Settings."}
+                )
+            if result.get("status") == "account_mismatch":
+                return self.send_json(
+                    409,
+                    {
+                        "error": "League is signed into another account. Switch profiles in Settings before syncing."
+                    },
                 )
             return self.send_json(200, result)
         playback = re.fullmatch(
@@ -447,7 +470,10 @@ def main():
         ("127.0.0.1", args.port), functools.partial(Handler, directory=str(HERE))
     )
     library = ReplayLibrary(HERE, FOLDERS, decoder=decode_replay)
-    client = ClientHistory()
+    client = ClientHistory(
+        bind_account=os.environ.get("MATCH_HISTORY_PACKAGED") == "1",
+        require_account_link=os.environ.get("MATCH_HISTORY_REQUIRE_ACCOUNT_LINK") == "1",
+    )
     backend = Backend()
     postgame = PostgameCapture(HERE, client)
     acquirer = ReplayAcquirer(
@@ -474,6 +500,14 @@ def main():
         while True:
             try:
                 result = client.refresh()
+                if client.bind_account and result.get("status") in {
+                    "account_unbound",
+                    "client_offline",
+                    "baseline_recorded",
+                    "account_mismatch",
+                }:
+                    time.sleep(2)
+                    continue
                 postgame.tick()
                 library.refresh_index(result.get("changedIds", []))
                 index = _read_json(HERE / "cache/index.json", {"matches": []})
