@@ -14,6 +14,7 @@ and see what your items and augments contributed while the League client is busy
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Item stats**          | See what an item contributed. Heartsteel can show stack health, Weapon of Destiny health, and total item health in the same tooltip.                    |
 | **Augment stats**       | See recorded counters and replay-derived gains, including which item Weapon of Destiny upgraded and what stats it granted.                              |
+| **Augment history**     | See augments in replay-recorded acquisition order, which ones Pandora's Box replaced, and which augments it granted.                                    |
 | **Damage over time**    | Follow cumulative damage, damage by interval, or individual hits. Filter by team or champion and inspect eliminations alongside the graph.              |
 | **Kill map**            | See where kills happened, filter the map to part of the match, and inspect individual events.                                                           |
 | **Advanced statistics** | Compare team K/D/A, champion damage, healing, shielding, gold, and other match stats. Scrub the overview back to see the scoreboard at a recorded time. |
