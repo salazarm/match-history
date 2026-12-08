@@ -17,7 +17,7 @@ Match History is a free Windows app for reviewing your scoreboard, fights, and s
 | **Kill map** | See where kills happened, filter the map to part of the match, and inspect individual events. |
 | **Advanced statistics** | Compare team K/D/A, champion damage, healing, shielding, gold, and other match stats. Scrub the overview back to see the scoreboard at a recorded time. |
 | **Local match history** | Browse saved matches offline. The app keeps a local replay archive and can reprocess it as analysis improves. |
-| **Source on GitHub** | Inspect the source and build the app yourself. The project source license is still undecided. |
+| **Open source** | Inspect the source and build the app yourself. The project source is available under the [MIT License](LICENSE). |
 
 Detailed replay stats depend on the game build and what the replay recorded.
 
@@ -100,5 +100,5 @@ GitHub checks each pull request and push to `main`. A version tag matching
 checks, and publishes a release. The build verifies the pinned embedded Python
 runtime and bundles static assets so ordinary analysis views work offline.
 
-The project source license has not been selected. Third-party asset and dependency
-licenses remain separate; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The project source is licensed under the [MIT License](LICENSE). See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party assets and dependencies.
