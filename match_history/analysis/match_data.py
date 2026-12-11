@@ -224,6 +224,9 @@ def match_data(document, root=None):
     data["revision"] = match_revision(document["matchId"], root)
     if casts is not None:
         data["casts"] = casts
+    elif document["damage"].get("validation", {}).get("status") == "passed":
+        if verified_casts := document.get("analysis", {}).get("verifiedCasts"):
+            data["casts"] = verified_casts
     stats_path = root / "cache/stats" / (document["matchId"] + ".json")
     if stats_path.exists():
         stats = json.loads(stats_path.read_text(encoding="utf8"))

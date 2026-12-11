@@ -314,6 +314,7 @@ export const MatchDataSchema = z.object({
   casts: z
     .object({
       status: z.literal("available"),
+      coverage: z.enum(["mel-radiant-barrage", "verified-abilities"]).optional(),
       events: z.array(
         z.object({
           id: z.string().min(1),

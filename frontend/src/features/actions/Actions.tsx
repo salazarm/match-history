@@ -192,6 +192,12 @@ export function Actions({
           />
         </>
       )}
+      {showCasts && data.casts?.coverage === "mel-radiant-barrage" && (
+        <p>Verified casts for this replay cover Mel’s Radiant Barrage.</p>
+      )}
+      {showCasts && data.casts?.coverage === "verified-abilities" && (
+        <p>Showing abilities verified against replay cast totals.</p>
+      )}
       {showCasts && (
         <CastTimeline
           data={data}

@@ -56,6 +56,7 @@ def public_files():
         assets / name
         for name in [
             "champions.json",
+            "champion-abilities.json",
             "items-16.15.json",
             "buy-item-table-16.15.json",
             "decoders-16.15.cjs",
@@ -193,6 +194,10 @@ for name in names:
     module = importlib.import_module(name)
     if not inside(module.__file__, root):
         raise RuntimeError("Startup module resolved outside the runtime: " + name)
+from match_history.replay.damage_current import decoder_revision
+from match_history.replay.packets.packet901_16_24 import _champion_markers
+assert _champion_markers("Mel"), "Bundled cast catalog has no Mel entries"
+assert decoder_revision("16.24.846.9498"), "Bundled 26.24 damage profile unavailable"
 print(json.dumps({"modules": list(names), "readerRevision": sys.modules["match_history.replay.replay_augment_trackers"].REVISION}))
 """
     result = subprocess.run(

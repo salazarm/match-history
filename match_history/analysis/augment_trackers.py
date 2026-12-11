@@ -90,7 +90,17 @@ def _diagnose(replay_path, document, reason):
 
 def attach_recorded_trackers(document, replay_path, *, force=False):
     """Attach counters without making replay publication depend on decoder success."""
+    from match_history.replay.packets.packet1268_16_24 import BUILDS as REPLICATION_BUILDS
+
     analysis = document.setdefault("analysis", {})
+    source_build = document.get("source", {}).get("build")
+    native = analysis.get("nativeAttributes") or {}
+    preserve_attributes = (
+        source_build in REPLICATION_BUILDS
+        and native.get("schema") == "league-native-attributes/v1"
+        and native.get("status") == "partial"
+        and native.get("provenance", {}).get("build") == source_build
+    )
     path = Path(replay_path)
     revision = None
     fingerprint = None
@@ -132,7 +142,7 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
         attributes = result.pop("nativeAttributes", None)
         if attributes is not None:
             analysis["nativeAttributes"] = attributes
-        else:
+        elif not preserve_attributes:
             analysis.pop("nativeAttributes", None)
         result["revision"] = revision
         result["inputFingerprint"] = fingerprint
@@ -162,7 +172,8 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
         ):
             _diagnose(path, document, diagnostic_reason)
             return prior
-        analysis.pop("nativeAttributes", None)
+        if not preserve_attributes:
+            analysis.pop("nativeAttributes", None)
         analysis["augmentTrackers"] = _unavailable(
             document, selected, revision, fingerprint, reason
         )

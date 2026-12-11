@@ -9,11 +9,14 @@ from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
 
+from match_history.replay.packets import packet693_16_24, packet1268_16_24
 from match_history.runtime_paths import APP_ROOT
 
 ASSET = APP_ROOT / "assets/replay-attributes-16.23.json"
 P = json.loads(ASSET.read_text(encoding="utf8"))
-REVISION = hashlib.sha256(Path(__file__).read_bytes() + ASSET.read_bytes()).hexdigest()[:20]
+REVISION = hashlib.sha256(
+    Path(__file__).read_bytes() + ASSET.read_bytes() + Path(packet693_16_24.__file__).read_bytes()
+).hexdigest()[:20]
 
 
 def _var(b, c, m):
@@ -250,18 +253,33 @@ def stable_attribute(combat, owner, field, time):
 def analyze_attributes(path, build, *, entities, blocks=None):
     from match_history.replay.adapters import iter_blocks
 
-    supported = build in P["builds"]
+    modern = build in packet1268_16_24.BUILDS
+    supported = modern or build in P["builds"]
+    opcode = packet693_16_24.PACKET_ID if modern else P["packetId"]
     observations = []
     packets = []
     counts = {"packets": 0, "decoded": 0, "failed": 0}
     if supported:
         source = iter_blocks(path, True) if blocks is None else blocks
         for _kind, _chunk, time, packet_id, _sender, payload in source:
-            if packet_id != P["packetId"]:
+            if packet_id != opcode or (modern and _kind != 1):
                 continue
             counts["packets"] += 1
             try:
-                records = _bonus_records(decode_attribute_packet(payload), entities)
+                if modern:
+                    frames = []
+                    for candidate in packet693_16_24.frame_candidates(payload):
+                        try:
+                            list(_replication_groups(candidate, entities))
+                            frames.append(candidate)
+                        except ValueError, struct.error:
+                            continue
+                    if len(frames) != 1:
+                        raise ValueError("Missing or ambiguous 16.24 replication frame")
+                    body = frames[0]
+                else:
+                    body = decode_attribute_packet(payload)
+                records = _bonus_records(body, entities)
             except ValueError, struct.error:
                 counts["failed"] += 1
                 if math.isfinite(time) and time >= 0:

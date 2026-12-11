@@ -40,6 +40,21 @@ beforeEach(() => {
   );
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
+it("shows replay-verified ability coverage only in Casts", () => {
+  const replay = MatchDataSchema.parse({
+    ...data,
+    casts: {
+      status: "available",
+      coverage: "verified-abilities",
+      events: [{ id: "cast", time: 20, participantId: 1, ability: "Volley" }],
+    },
+  });
+  render(<Actions data={replay} />);
+  expect(screen.getByText("Showing abilities verified against replay cast totals.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Hits" }));
+  expect(screen.queryByText("Showing abilities verified against replay cast totals.")).toBeNull();
+});
+
 describe("damage instance timeline", () => {
   it("filters actual instances and hides a deselected player lane", () => {
     render(<Actions data={data} />);

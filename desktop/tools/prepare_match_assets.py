@@ -8,7 +8,7 @@ import re
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VERSION = "16.23.1"
+VERSION = "16.24.1"
 CDN = "https://ddragon.leagueoflegends.com/cdn/"
 
 

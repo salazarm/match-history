@@ -150,6 +150,10 @@ def classify(packet, champion, build):
     effect = field.get("value")
     if effect is None and field.get("category") == "constant":
         effect = PROFILE["hashField"]["constants"].get(str(field["selector"]))
+    return classify_effect(champion, effect)
+
+
+def classify_effect(champion, effect):
     match = PROFILE["champions"].get(champion, {}).get(str(effect))
     result = {"instanceKind": match["kind"] if match else "unknown"}
     if effect is not None:

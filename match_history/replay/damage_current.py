@@ -13,10 +13,18 @@ from functools import cache
 import match_history.analysis.damage_validation as damage_validation
 from match_history.analysis.damage_origin import REVISION as ORIGIN_REVISION
 from match_history.analysis.damage_origin import classify as classify_origin
+from match_history.analysis.damage_origin import classify_effect
 from match_history.analysis.damage_validation import validate_damage_events
+from match_history.replay import projectiles_16_24
 from match_history.replay.adapters import iter_blocks
 from match_history.replay.damage_generated_js import PROFILES as JS_PROFILES
 from match_history.replay.damage_generated_js import decode_damage as decode_generated_js
+from match_history.replay.packets import (
+    packet197_16_24,
+    packet693_16_24,
+    packet901_16_24,
+    packet1268_16_24,
+)
 from match_history.replay.packets.packet60_16_6 import decode as decode_16_6
 from match_history.replay.packets.packet95_16_19 import decode as decode_16_19
 from match_history.replay.packets.packet150_16_20 import decode as decode_16_20
@@ -30,6 +38,8 @@ from match_history.replay.packets.packet733_16_18 import decode as decode_16_18
 from match_history.replay.packets.packet767_16_17 import decode as decode_16_17
 from match_history.replay.packets.packet1031_16_21 import decode as decode_16_21
 from match_history.replay.packets.packet1138_16_3 import decode as decode_16_3
+from match_history.replay.replay_attributes import REVISION as ATTRIBUTES_REVISION
+from match_history.replay.replay_attributes import analyze_attributes
 from match_history.runtime_paths import APP_ROOT
 
 BUILD = "16.23.841.8428"
@@ -171,7 +181,7 @@ PROFILES["15.24.734.7485"] = DamageProfile(
 )
 for compatible in ("15.24.733.6673", "15.24.732.0064", "15.24.731.5210"):
     PROFILES[compatible] = PROFILES["15.24.734.7485"]
-SUPPORTED_BUILDS = frozenset(PROFILES) | frozenset(JS_PROFILES)
+SUPPORTED_BUILDS = frozenset(PROFILES) | frozenset(JS_PROFILES) | packet1268_16_24.BUILDS
 
 
 @cache
@@ -185,7 +195,23 @@ def decoder_revision(build):
         (APP_ROOT / "match_history/analysis/damage_counters.py").read_bytes(),
         ORIGIN_REVISION.encode(),
     ]
-    if build in JS_PROFILES:
+    if build in packet1268_16_24.BUILDS:
+        from match_history.replay.replay_augment_trackers import _footer_roster
+
+        parts.extend(
+            [
+                inspect.getsource(_decode_16_24_events).encode(),
+                inspect.getsource(_publish_damage).encode(),
+                inspect.getsource(_footer_roster).encode(),
+                pathlib.Path(packet1268_16_24.__file__).read_bytes(),
+                pathlib.Path(packet901_16_24.__file__).read_bytes(),
+                pathlib.Path(packet197_16_24.__file__).read_bytes(),
+                packet901_16_24.ABILITY_CATALOG.read_bytes(),
+                pathlib.Path(projectiles_16_24.__file__).read_bytes(),
+                ATTRIBUTES_REVISION.encode(),
+            ]
+        )
+    elif build in JS_PROFILES:
         profile = JS_PROFILES[build]
         parts.extend(
             [
@@ -223,6 +249,18 @@ def decode_damage(path, document):
     if document["source"]["build"] not in SUPPORTED_BUILDS:
         raise ValueError("Unsupported current damage build")
     revision = decoder_revision(document["source"]["build"])
+    if document["source"]["build"] in packet1268_16_24.BUILDS:
+        events, casts, eliminations, attributes = _decode_16_24_events(path, document)
+        result = _publish_damage(
+            document, events, revision, document["source"]["build"], eliminations=eliminations
+        )
+        if attributes["status"] == "partial":
+            document["analysis"]["nativeAttributes"] = attributes
+        if casts is not None:
+            document["analysis"]["verifiedCasts"] = casts
+        else:
+            document["analysis"].pop("verifiedCasts", None)
+        return result
     if document["source"]["build"] in JS_PROFILES:
         return decode_generated_js(path, document, revision=revision)
     profile = PROFILES[document["source"]["build"]]
@@ -271,9 +309,86 @@ def decode_damage(path, document):
                 **classify_origin(packet, champions[source], document["source"]["build"]),
             }
         )
+    return _publish_damage(document, events, revision, profile.build, profile.artifact_sha256)
+
+
+def _decode_16_24_events(path, document):
+    from match_history.replay.replay_augment_trackers import _footer_roster
+
+    people = document["summary"]["participants"]
+    ordered, footer = _footer_roster(path, people, document["source"]["build"])
+    cast_footer = dict(zip(ordered, footer, strict=True))
+    rosters = {opcode: set() for opcode in packet1268_16_24.ROSTER_IDS}
+    packets = []
+    cast_packets = []
+    elimination_packets = []
+    attribute_packets = []
+    projectile_packets = []
+    has_supported_projectiles = any(row["SKIN"] in {"Amumu", "Lucian"} for row in footer)
+    for kind, chunk, time, opcode, entity, payload in iter_blocks(path, new_format=True):
+        if kind == 2 and chunk == 1 and opcode in rosters:
+            rosters[opcode].add(entity)
+        if kind == 1 and opcode == packet1268_16_24.PACKET_ID:
+            packets.append((time, entity, payload))
+        if cast_footer and kind == 1 and opcode == packet901_16_24.PACKET_ID:
+            cast_packets.append((time, entity, payload))
+        if kind == 1 and opcode in packet197_16_24.PACKET_IDS:
+            elimination_packets.append((opcode, time, entity, payload))
+        if kind == 1 and opcode == packet693_16_24.PACKET_ID:
+            attribute_packets.append((kind, chunk, time, opcode, entity, payload))
+        if has_supported_projectiles and kind == 1 and opcode in projectiles_16_24.PACKET_IDS:
+            projectile_packets.append((opcode, time, entity, payload))
+    first, second = rosters.values()
+    entities = sorted(first)
+    if (
+        first != second
+        or len(entities) != len(ordered)
+        or not entities
+        or entities != list(range(entities[0], entities[0] + len(entities)))
+    ):
+        raise ValueError("Unverified 16.24 champion entity map")
+    identities = dict(zip(entities, ordered, strict=True))
+    teams = {p["id"]: p["team"] for p in people}
+    champions = {p["id"]: p["champion"] for p in people}
+    events = list(packet1268_16_24.champion_damage(packets, identities, teams))
+    for event in events:
+        event.update(classify_effect(champions[event["source"]], event.get("effectHash")))
+    casts = packet901_16_24.verified_casts(
+        cast_packets, identities, cast_footer, events, document["summary"]["durationSeconds"]
+    )
+    if casts and projectile_packets:
+        projectiles_16_24.apply_bandage_flights(
+            casts["events"],
+            events,
+            projectile_packets,
+            document["summary"]["durationSeconds"],
+            unit_hits=projectiles_16_24.bandage_unit_hits(packets, identities, champions),
+        )
+        projectiles_16_24.apply_ardent_flights(casts["events"], events, projectile_packets)
+    eliminations = packet197_16_24.verified_eliminations(
+        elimination_packets,
+        identities,
+        {p["id"]: p for p in people},
+        document["summary"]["durationSeconds"],
+    )
+    attributes = analyze_attributes(
+        path, document["source"]["build"], entities=identities, blocks=attribute_packets
+    )
+    return events, casts, eliminations, attributes
+
+
+def _publish_damage(
+    document, events, revision, profile_build, artifact_sha256=None, *, eliminations=None
+):
     validation = validate_damage_events(document, events)
     if validation["status"] != "passed":
         raise ValueError("Current damage attribution does not reconcile")
+    prior_eliminations = document.get("eliminations", {})
+    if eliminations is not None and not (
+        prior_eliminations.get("status") == "available"
+        and prior_eliminations.get("validation", {}).get("status") == "passed"
+    ):
+        document["eliminations"] = eliminations
     samples = document["damage"].get("samples", [])
     document["damage"] = {
         "status": "available",
@@ -288,9 +403,10 @@ def decode_damage(path, document):
         "id": "rofl-current-damage",
         "revision": revision,
         "build": document["source"]["build"],
-        "profileBuild": profile.build,
-        "oracleArtifactSha256": profile.artifact_sha256,
+        "profileBuild": profile_build,
     }
+    if artifact_sha256 is not None:
+        document["source"]["damageDecoder"]["oracleArtifactSha256"] = artifact_sha256
     from match_history.analysis.ks import analyze_ks
     from match_history.analysis.spikes import analyze_spikes
 
