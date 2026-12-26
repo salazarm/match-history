@@ -1,6 +1,6 @@
 {
   "name": "match-history",
-  "version": "0.6.8",
+  "version": "0.6.9",
   "private": true,
   "description": "League of Legends match history and replay analysis desktop application",
   "packageManager": "pnpm@11.25.0",
@@ -22,7 +22,7 @@
     "format:check": "biome format . && python -m ruff format --check .",
     "test": "pnpm test:frontend && pnpm test:desktop && pnpm test:python",
     "test:frontend": "pnpm --dir frontend test",
-    "test:desktop": "node --test desktop/*.test.cjs",
+    "test:desktop": "node --test desktop/*.test.cjs desktop/companion/*.test.cjs",
     "test:python": "python -m unittest discover -q",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build"
   },

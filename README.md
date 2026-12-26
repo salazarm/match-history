@@ -8,6 +8,20 @@ and see what your items and augments contributed while the League client is busy
 
 ![Match History index showing searchable saved games, both teams' scoreboards, and match details](docs/screenshots/match-history-index.webp)
 
+## Compare Mayhem augments
+
+Keep Match History open during ARAM Mayhem. When it recognizes three cards, a click-through overlay shows them in the same order as the game. Gold marks the highest-ranked offer, followed by silver and bronze. Ties share a color. A teal star points out a synergy or relevant stat for supported builds. These hints do not change the rankings.
+
+![Example Mayhem overlay with Heavy Hitter highlighted in gold and a Heartsteel synergy hint](docs/screenshots/mayhem-ranks.png)
+
+The example above uses sample data. Your ranks come from how often players won with each augment across up to 100 recent Mayhem games in your local library. All ten players count. Augments with fewer than 10 picks stay unranked. The letter compares each augment with the full ranked pool. S covers the top 10%, A the next 20%, B the next 30%, and C the rest. These are local trends across champions and patches.
+
+After a game, open **Overview** and hover or focus your chosen augment. **Passed** lists the other cards in the final offer. **Rerolled** lists cards you swapped out. Move onto an alternative to read its description.
+
+<img src="docs/screenshots/mayhem-choices.png" width="360" alt="Goliath tooltip showing Back To Basics and King Me passed, with Final Form and RISE rerolled">
+
+The Windows app uses local OCR to read English card names from the foreground League window and the [Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api) for build context. It saves recognized offers in the library under `cache/offers` and discards screen images. Rapid rerolls, unreadable cards and exclusive fullscreen can affect capture. Only choices that match your recorded picks appear after the game. Earlier games cannot recover unseen cards. Launch with `--disable-augment-companion` to turn off capture and the overlay.
+
 ## What you can see beyond the League client scoreboard
 
 | Feature                 | What you can review                                                                                                                                     |

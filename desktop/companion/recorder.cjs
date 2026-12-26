@@ -2,23 +2,15 @@
 const { BrowserWindow, screen } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { key, observe, rankings, recordOffer } = require("./choices.cjs");
+const { observe, rankings, recordOffer } = require("./choices.cjs");
 const { startReader } = require("./ocr.cjs");
+const { renderOffers, readBuild } = require("./overlay.cjs");
 function show(panel, session, cards) {
-  const { x, y, width } = screen.getPrimaryDisplay().workArea;
-  const escapeHtml = (value) =>
-    value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const columns = cards.map((name) => {
-    const score = session.ranks.get(key(name));
-    const label = score?.rank ? "#" + score.rank + " · " + score.games + " picks" : "Unranked";
-    return "<div>" + escapeHtml(name) + "<br><strong>" + label + "</strong></div>";
-  });
-  const html =
-    "<style>body{background:#02131f;color:#f0e6d2;font:14px Segoe UI;text-align:center;margin:8px}section{display:flex}div{flex:1}strong{color:#61deeb}footer{font-size:12px;color:#b7b1a4;margin-top:6px}</style><section>" +
-    columns.join("") +
-    "</section><footer>Mayhem · All players in up to 100 recent local games · Minimum 10 picks</footer>";
-  panel.setBounds({ x: x + Math.floor((width - 660) / 2), y: y + 16, width: 660, height: 96 });
-
+  const { x, y, width } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const w = Math.min(width - 16, 840);
+  const h = w < 700 ? 154 : 126;
+  const html = renderOffers(cards, session);
+  panel.setBounds({ x: x + Math.floor((width - w) / 2), y: y + 12, width: w, height: h });
   panel
     .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html))
     .then(() => {
@@ -66,6 +58,15 @@ function startCompanion(root, packages) {
     if (changed) save();
     else if (session.visible || !session.cards) return;
     session.visible = true;
+    const target = session;
+    const currentCards = session.cards;
+    target.build = undefined;
+    readBuild().then((build) => {
+      if (build && session === target && target.cards === currentCards && target.visible && panel) {
+        target.build = build;
+        show(panel, target, currentCards);
+      }
+    });
     if (!panel) {
       panel = new BrowserWindow({
         show: false,
@@ -105,7 +106,16 @@ function startCompanion(root, packages) {
       return;
     }
     if (!Array.isArray(rows)) return;
-    session = { id: live.matchId, file, rows, ranks: new Map(), absent: 0, rerolled: [] };
+    session = {
+      root,
+      catalog,
+      id: live.matchId,
+      file,
+      rows,
+      ranks: new Map(),
+      absent: 0,
+      rerolled: [],
+    };
     const last = rows.at(-1);
     if (
       last &&
