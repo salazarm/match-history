@@ -23,6 +23,12 @@ export const ProgressIndicator = memo(function ProgressIndicator({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [active]);
+  if (!compact && progress && ["failed", "unavailable"].includes(progress.status))
+    return (
+      <div className="inline-error" role="status">
+        {progress.message}
+      </div>
+    );
   if (!active || !progress) return null;
   const elapsed = progress.requestedAt
     ? Math.max(0, now / 1000 - progress.requestedAt)

@@ -59,23 +59,25 @@ export function MatchHeader() {
           >
             {data
               ? `${data.result?.toUpperCase() ?? "MATCH"} · ${clock(data.duration)} · ${patchLabel(data.version)}`
-              : "Loading match result…"}
+              : query.error
+                ? "Match unavailable"
+                : "Opening match details…"}
           </p>
         )}
       </div>
       {!id && summoner && <span className="app-summoner app-summoner-history">{summoner}</span>}
       {id && (
-        <section className="app-match-meta" aria-label="Match information" aria-busy={!data}>
+        <section
+          className="app-match-meta"
+          aria-label="Match information"
+          aria-busy={query.isPending}
+        >
           {summoner && <span className="app-summoner">{summoner}</span>}
           <time className="app-match-date" dateTime={data?.playedAt ?? undefined}>
-            {data
-              ? data.playedAt
-                ? dateLabel(data.playedAt)
-                : "Date unavailable"
-              : "Loading match date…"}
+            {data ? (data.playedAt ? dateLabel(data.playedAt) : "Date unavailable") : null}
           </time>
           <span className="app-match-mode">
-            {data ? `${mode}${map && map !== mode ? ` · ${map}` : ""}` : "Loading mode…"}
+            {data ? `${mode}${map && map !== mode ? ` · ${map}` : ""}` : null}
           </span>
           {analysisNotice && (
             <small className="app-header-pending" role="note" aria-label="Data quality">

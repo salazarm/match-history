@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCatalog, useMatchStats } from "../../api/resources";
+import { AnalyzeButton } from "../../components/AnalyzeButton";
 import { Portrait } from "../../components/Portrait";
 import type { Catalog, MatchData, Player, TimeRange } from "../../domain/model";
 import { AssetIcon, type AssetKind, AugmentList, assetStatistics } from "./AssetIcon";
@@ -183,11 +184,9 @@ function IconList({
 export function Overview({
   data: originalData,
   onInspectPlayer,
-  onAnalyze,
 }: {
   data: MatchData;
   onInspectPlayer?: (id: number) => void;
-  onAnalyze?: () => void;
 }) {
   const [time, setTime] = useState(originalData.duration);
   const [range, setRange] = useState<TimeRange>();
@@ -306,11 +305,7 @@ export function Overview({
               {stats.isLoading ? "Loading…" : "Load match details"}
             </button>
           )}
-          {onAnalyze && (
-            <button type="button" onClick={onAnalyze}>
-              Download &amp; analyze
-            </button>
-          )}
+          {!data.analysisReady && <AnalyzeButton matchId={data.matchId} />}
         </div>
       </div>
       <OverviewTimeline

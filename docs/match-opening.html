@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Opening a match · Interaction storyboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 5vh auto;
+      padding: 0 4vw;
+      max-width: 1260px;
+      color: #f0e6d2;
+      background: radial-gradient(ellipse at top, #122c37, #040d16 75%);
+      min-height: 95vh;
+      font: 16px/1.55 system-ui;
+    }
+    h1,
+    h2,
+    h3 {
+      font-family: Georgia, serif;
+      line-height: 1.1;
+    }
+    h1 {
+      font-size: clamp(32px, 4vw, 54px);
+      margin: 12px 0 30px;
+    }
+    small,
+    b,
+    strong {
+      color: #d9ba7e;
+      letter-spacing: 0.12em;
+      font-size: 12px;
+    }
+    nav,
+    header,
+    aside,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #0b1d27;
+      color: #d9ba7e;
+      border: 1px solid #705a33;
+      padding: 10px 15px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      border-color: #d9ba7e;
+      background: #342e21;
+      color: #fff;
+    }
+    button:focus-visible {
+      outline: 2px solid #ffe29d;
+    }
+    article {
+      margin: 24px 0;
+      background: #06131e;
+      border: 1px solid #35464a;
+      border-top: 2px solid #997b45;
+      padding: 22px clamp(14px, 3vw, 40px);
+      box-shadow: 0 20px 80px #0004;
+    }
+    header div {
+      margin-right: auto;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    aside {
+      gap: 22px;
+      border-bottom: 1px solid #51452e;
+      margin: 21px 0 14px;
+    }
+    aside span {
+      font:
+        bold 13px Georgia,
+        serif;
+      letter-spacing: 1px;
+      padding-bottom: 9px;
+      color: #aca898;
+    }
+    .active {
+      color: #f0e6d2;
+      border-bottom: 2px solid #c8aa6e;
+    }
+    .off {
+      opacity: 0.45;
+    }
+    section {
+      min-height: 255px;
+    }
+    .row,
+    .notice {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid #19313c;
+      background: #0b1d27;
+    }
+    .row span,
+    .notice span {
+      flex: 1;
+    }
+    .row i {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid #705a33;
+      background: #132d39;
+    }
+    .ghost {
+      height: 47px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #102733, #081a25);
+    }
+    .notice {
+      background: #482e1d55;
+      color: #f0b48a;
+    }
+    .chart {
+      height: 115px;
+      display: flex;
+      align-items: end;
+      gap: 1%;
+      border-bottom: 1px solid #8e733d;
+      background: repeating-linear-gradient(
+        #132c36 0 1px,
+        transparent 1px 28px
+      );
+    }
+    .chart i {
+      flex: 1;
+      background: #c8aa6e;
+    }
+    footer p {
+      flex: 1;
+      color: #b8c9cc;
+      margin: 0;
+      min-width: 230px;
+    }
+  </style>
+  <small>MATCH HISTORY &nbsp; / &nbsp; INTERACTION STORYBOARD</small>
+  <h1>Opening a match</h1>
+  <nav aria-label="Choose a scene"></nav>
+  <article>
+    <header>
+      <button type="button" id="back">‹ History</button>
+      <div>
+        <h2>MATCH ANALYSIS</h2>
+        <strong></strong>
+      </div>
+      <small id="mode"></small>
+    </header>
+    <aside></aside>
+    <section></section>
+  </article>
+  <footer aria-live="polite">
+    <b></b>
+    <p></p>
+    <button type="button" id="next">Next scene →</button>
+  </footer>
+  <script>
+    const scenes = [
+      [
+        "Cached",
+        "A saved match opens directly on the scoreboard. No loading frame appears.",
+      ],
+      [
+        "Cold",
+        "The header and tabs hold their places while the first report loads. History stays available.",
+      ],
+      [
+        "Summary",
+        "Overview, Stats and Actions work before analysis finishes. Replay-dependent tabs wait.",
+      ],
+      ["Analyzing", "Actions stays selected. One progress row tracks the job."],
+      [
+        "Updated",
+        "The report fills in where you were reading. The selected tab stays put.",
+      ],
+      [
+        "Refresh failed",
+        "The saved report stays readable. Retry refreshes this match in place.",
+      ],
+      [
+        "Open failed",
+        "Without a saved report, the page offers a fresh read or a return to history.",
+      ],
+      [
+        "Navigation",
+        "Open Lux while Ashe is still loading. When the Ashe report arrives, Lux stays on screen.",
+      ],
+    ];
+    const el = (s) => document.querySelector(s);
+    const buttons = scenes.map(([label], i) => {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => show(i);
+      el("nav").append(button);
+      return button;
+    });
+    function show(i) {
+      el("#next").textContent = "Next scene →";
+      const cold = i === 1,
+        failed = i === 6,
+        summary = i === 2 || i === 3,
+        actions = i >= 3 && i <= 5,
+        history = i === 7;
+      buttons.forEach((b, n) => {
+        b.setAttribute("aria-pressed", n === i);
+      });
+      el("h2").textContent = history ? "MATCH HISTORY" : "MATCH ANALYSIS";
+      el("#back").hidden = history;
+      el("strong").textContent = cold
+        ? "Opening match details…"
+        : failed
+          ? "Match unavailable"
+          : history
+            ? ""
+            : "VICTORY · 24:12 · PATCH 16.23";
+      el("#mode").textContent =
+        cold || failed || history
+          ? ""
+          : summary
+            ? "SUMMARY ONLY"
+            : "HOWLING ABYSS";
+      el("aside").innerHTML = history
+        ? ""
+        : [
+            "OVERVIEW",
+            "GRAPHS",
+            "STATS",
+            "SPIKE ANALYZER",
+            "KILL MAP",
+            "ACTIONS",
+          ]
+            .map(
+              (name, n) =>
+                `<span class="${n === (actions ? 5 : 0) ? "active" : cold || failed || (summary && [1, 3, 4].includes(n)) ? "off" : ""}">${name}</span>`,
+            )
+            .join("");
+      const board = `<h3>Scoreboard</h3>${["Ashe", "Lux", "Garen", "Nami"].map((name, n) => `<div class="row"><i></i><span>${name}</span>${8 - n} / 3 / ${10 + n}</div>`).join("")}`;
+      const chart = `<h3>Actions</h3><div class="chart">${Array.from({ length: 60 }, (_, n) => `<i style="height:${((n * 31) % 83) + 6}%"></i>`).join("")}</div>`;
+      el("section").innerHTML = history
+        ? '<h3>Recent matches</h3><div class="row"><i></i><span>Ashe · Opening…</span></div><div class="row"><i></i><span>Lux · Defeat</span><button id="open-lux">Open Lux</button></div>'
+        : cold
+          ? `<h3>Scoreboard</h3>${'<div class="ghost"></div>'.repeat(4)}`
+          : failed
+            ? '<h3>Match details are unavailable</h3><button onclick="show(1)">Try again</button>'
+            : i === 5
+              ? `<div class="notice"><span>Could not refresh analysis. Showing your last loaded results.</span><button onclick="show(4)">Retry</button></div>${chart}`
+              : i === 4
+                ? chart
+                : i === 3
+                  ? '<div class="row">Analyzing recorded events <progress></progress></div><h3>Actions</h3>Action data will appear here when ready.'
+                  : (summary
+                      ? '<button onclick="show(3)">Download &amp; analyze</button>'
+                      : "") + board;
+      if (history) el("#open-lux").onclick = switchMatch;
+      el("footer b").textContent = `0${i + 1} / 08`;
+      el("footer p").textContent = scenes[i][1];
+      el("#next").onclick = () => show((i + 1) % scenes.length);
+    }
+    function switchMatch() {
+      show(0);
+      el("strong").textContent = "DEFEAT · 18:05 · PATCH 16.23";
+      el("section h3").textContent = "Lux · Scoreboard";
+      el("footer b").textContent = "08 / 08";
+      el("footer p").textContent =
+        "Lux is open. The Ashe request is still pending.";
+      el("#next").textContent = "Finish Ashe request";
+      el("#next").onclick = () => {
+        el("footer p").textContent =
+          "The Ashe response arrived. Lux remains selected.";
+        el("#next").textContent = "Restart";
+        el("#next").onclick = () => show(0);
+      };
+    }
+    el("#back").onclick = () => show(7);
+    show(0);
+  </script>
+</html>

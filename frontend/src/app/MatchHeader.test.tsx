@@ -74,7 +74,7 @@ it("reserves metadata while loading", () => {
   expect(screen.getByRole("region", { name: "Match information" }).getAttribute("aria-busy")).toBe(
     "true",
   );
-  expect(screen.getByText("Loading mode…")).toBeTruthy();
+  expect(screen.getByText("Opening match details…")).toBeTruthy();
 });
 
 it("does not call coincidentally equal zero totals verified when damage evidence is absent", () => {

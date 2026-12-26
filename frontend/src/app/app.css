@@ -321,13 +321,25 @@ small {
   padding: 10px;
   background: #482e1d44;
 }
+.refresh-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .match-skeleton {
   display: grid;
-  gap: 18px;
-  padding-top: 30px;
+  gap: 6px;
+}
+.match-skeleton span {
+  font:
+    700 20px Beaufort,
+    serif;
+  padding: 6px 0;
+  color: var(--cream);
 }
 .match-skeleton div {
-  height: 80px;
+  height: 48px;
   border: 1px solid #1b3039;
   background: linear-gradient(90deg, #071923, #0b202c, #071923);
   background-size: 200% 100%;
@@ -484,6 +496,7 @@ small {
 
 .app-match-meta {
   min-width: 270px;
+  min-height: 102px;
   justify-content: center;
   gap: 3px;
   line-height: 1.3;

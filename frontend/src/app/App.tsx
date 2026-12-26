@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import {
   Activity,
   type ErrorInfo,
@@ -12,7 +11,6 @@ import {
 import { Link, Route, Routes, useLocation, useParams } from "react-router";
 import { reportError } from "../api/client";
 import { useImportEvents, useMatch } from "../api/resources";
-import { queueAnalysis } from "../api/workflows";
 import { ProgressIndicator } from "../components/ProgressIndicator";
 import { Toasts } from "../components/Toasts";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -98,27 +96,62 @@ function MatchPage({ id }: { id: string }) {
           .updateSession(id, { scroll: { ...view.scroll, [tab]: element.scrollTop } });
     };
   }, [id, tab, loaded]);
-  if (query.isPending)
-    return (
-      <div className="match-skeleton" role="status" aria-label="Opening match details">
-        <div />
-        <div />
-        <div />
-      </div>
-    );
-  if (query.error && !query.data)
-    return (
-      <section className="empty-state" role="alert">
-        <h2>Match details are unavailable</h2>
-        <p>{query.error.message}</p>
-        <button type="button" onClick={() => void query.refetch()}>
-          Try again
+  const data = query.data;
+  function selectTab(next: MatchTab) {
+    useUiStore.getState().updateSession(id, { tab: next });
+    window.history.replaceState(window.history.state, "", `#${next}`);
+  }
+  const navigation = (
+    <div className="match-tabs" role="tablist" aria-label="Match analysis">
+      {tabs.map(([key, label]) => (
+        <button
+          type="button"
+          role="tab"
+          key={key}
+          id={`tab-${key}`}
+          aria-selected={tab === key}
+          aria-controls="match-panel"
+          disabled={
+            !data || (!data.analysisReady && !["overview", "stats", "actions"].includes(key))
+          }
+          onClick={() => selectTab(key)}
+        >
+          {label}
         </button>
-        <Link to="/history.html">Back to history</Link>
+      ))}
+    </div>
+  );
+  if (!data)
+    return (
+      <section className="match-page">
+        {navigation}
+        <div
+          id="match-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+          className="match-content"
+        >
+          {query.error ? (
+            <section className="empty-state" role="alert">
+              <h2>Match details are unavailable</h2>
+              <p>{query.error.message}</p>
+              <button type="button" onClick={() => void query.refetch()}>
+                Try again
+              </button>
+              <Link to="/history.html">Back to history</Link>
+            </section>
+          ) : (
+            <div className="match-skeleton" role="status" aria-label="Opening match details">
+              {tab === "overview" && <span aria-hidden="true">Scoreboard</span>}
+              <div />
+              <div />
+              <div />
+              <div />
+            </div>
+          )}
+        </div>
       </section>
     );
-  const data = query.data;
-  if (!data) return null;
   const inspect = (participantId: number, from = 0, until?: number) => {
     useUiStore.getState().updateSession(id, {
       tab: "graphs",
@@ -126,43 +159,17 @@ function MatchPage({ id }: { id: string }) {
       range: { from, until: until ?? data.duration },
     });
   };
-  const analyze = () => {
-    Effect.runFork(
-      queueAnalysis(id).pipe(
-        Effect.tap((progress) =>
-          Effect.sync(() => useUiStore.getState().setProgress(id, progress)),
-        ),
-        Effect.catch((error) => Effect.sync(() => useUiStore.getState().notify(error.message))),
-      ),
-    );
-  };
-  function selectTab(next: MatchTab) {
-    useUiStore.getState().updateSession(id, { tab: next });
-    window.history.replaceState(window.history.state, "", `#${next}`);
-  }
   return (
     <section className="match-page">
-      <div className="match-tabs" role="tablist" aria-label="Match analysis">
-        {tabs.map(([key, label]) => (
-          <button
-            type="button"
-            role="tab"
-            key={key}
-            id={`tab-${key}`}
-            aria-selected={tab === key}
-            aria-controls="match-panel"
-            disabled={!data.analysisReady && !["overview", "stats"].includes(key)}
-            onClick={() => selectTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {navigation}
       <ProgressIndicator matchId={id} />
       {query.error && (
-        <p className="inline-error" role="status">
-          Could not refresh analysis. Showing your last loaded results.
-        </p>
+        <div className="inline-error refresh-error" role="status">
+          <span>Could not refresh analysis. Showing your last loaded results.</span>
+          <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            {query.isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
       )}
       <div
         ref={content}
@@ -174,11 +181,7 @@ function MatchPage({ id }: { id: string }) {
         {(visited.includes("overview") || tab === "overview") && (
           <Activity mode={tab === "overview" ? "visible" : "hidden"}>
             <div className="feature-page">
-              <Overview
-                data={data}
-                onInspectPlayer={inspect}
-                onAnalyze={data.analysisReady ? undefined : () => void analyze()}
-              />
+              <Overview data={data} onInspectPlayer={data.analysisReady ? inspect : undefined} />
             </div>
           </Activity>
         )}

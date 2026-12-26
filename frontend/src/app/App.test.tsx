@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getAdvancedStats,
   getCatalog,
@@ -113,6 +113,10 @@ const history = HistorySchema.parse({
     },
   ],
 });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   vi.clearAllMocks();
   window.history.replaceState({}, "", "/");
@@ -164,6 +168,89 @@ function mount({
   return { ...view, client };
 }
 describe("React application lifecycle", () => {
+  it("opens a warm report immediately without a loading frame", () => {
+    mount();
+    expect(screen.getByRole("heading", { name: "Scoreboard" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Opening match details" })).toBeNull();
+    expect(getMatch).not.toHaveBeenCalled();
+  });
+  it("retries a failed first read in the same shell", async () => {
+    vi.mocked(getMatch).mockRejectedValueOnce(new Error("Report unavailable"));
+    mount({ cached: false });
+    const header = screen.getByTestId("app-header");
+    const overview = screen.getByRole("tab", { name: "OVERVIEW" });
+    expect(overview.hasAttribute("disabled")).toBe(true);
+    await screen.findByText("Report unavailable");
+    expect(screen.getByText("Match unavailable")).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Match information" }).getAttribute("aria-busy"),
+    ).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("button", { name: "Inspect Ashe, Player#NA, you" });
+    expect(screen.getByRole("tab", { name: "OVERVIEW" })).toBe(overview);
+    expect(overview.hasAttribute("disabled")).toBe(false);
+    expect(screen.getByTestId("app-header")).toBe(header);
+  });
+  it("ignores a late first response after opening another match", async () => {
+    let finish: (value: typeof data) => void = () => {
+      throw Error("First request missing");
+    };
+    vi.mocked(getMatch).mockImplementationOnce(
+      () =>
+        new Promise<typeof data>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.mocked(getHistory).mockResolvedValueOnce(
+      HistorySchema.parse({ ...history, matches: [{ ...history.matches[0], matchId: "NA1_2" }] }),
+    );
+    vi.mocked(getMatch).mockResolvedValue({ ...data, matchId: "NA1_2", result: "defeat" });
+    mount({ cached: false });
+    fireEvent.click(screen.getByRole("link", { name: "Back to match history" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Match details" }));
+    await screen.findByText(/DEFEAT ·/);
+    await act(async () => finish(data));
+    expect(screen.getByText(/DEFEAT ·/)).toBeTruthy();
+    expect(screen.queryByText(/VICTORY ·/)).toBeNull();
+  });
+  it("keeps Actions selected as a summary becomes a full report", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.mocked(getMatch).mockResolvedValueOnce({ ...data, analysisReady: false, events: [] });
+    const { client } = mount({ cached: false });
+    await screen.findByRole("button", { name: "Download & analyze" });
+    expect(screen.getByRole("tab", { name: "GRAPHS" }).hasAttribute("disabled")).toBe(true);
+    const actions = screen.getByRole("tab", { name: "ACTIONS" });
+    fireEvent.click(actions);
+    const panel = screen.getByRole("tabpanel", { name: "ACTIONS" });
+    act(() =>
+      useUiStore
+        .getState()
+        .setProgress(data.matchId, { status: "analyzing", message: "Analyzing replay" }),
+    );
+    expect(screen.getAllByText("Analyzing replay")).toHaveLength(1);
+    act(() =>
+      useUiStore
+        .getState()
+        .setProgress(data.matchId, { status: "failed", message: "Replay unavailable" }),
+    );
+    expect(screen.getByText("Replay unavailable")).toBeTruthy();
+    expect(screen.queryByText("Analyzing replay")).toBeNull();
+    await act(async () => {
+      useUiStore.getState().setProgress(data.matchId, null);
+      client.setQueryData(matchKey(data.matchId), { ...data, revision: "full" });
+    });
+    await screen.findByRole("group", { name: "Action timeline view" });
+    expect(actions.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel", { name: "ACTIONS" })).toBe(panel);
+    expect(screen.getByRole("tab", { name: "GRAPHS" }).hasAttribute("disabled")).toBe(false);
+  });
   it("navigates history to match and back without replacing the header", async () => {
     mount({ entry: "/history.html" });
     const header = screen.getByTestId("app-header"),
@@ -269,12 +356,20 @@ describe("React application lifecycle", () => {
   it("keeps the last usable match visible when refresh fails", async () => {
     const { client } = mount();
     const heading = await screen.findByRole("heading", { name: "Scoreboard" });
-    vi.mocked(getMatch).mockRejectedValue(new Error("Temporary read failure"));
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Ashe, Player#NA, you" }));
+    const drawer = screen.getByRole("complementary", { name: "Ashe player details" });
+    const panel = screen.getByRole("tabpanel", { name: "OVERVIEW" });
+    panel.scrollTop = 76;
+    vi.mocked(getMatch).mockRejectedValueOnce(new Error("Temporary read failure"));
     await act(async () => {
       await client.refetchQueries({ queryKey: matchKey(data.matchId) });
     });
     await screen.findByText("Could not refresh analysis. Showing your last loaded results.");
     expect(screen.getByRole("heading", { name: "Scoreboard" })).toBe(heading);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull());
+    expect(screen.getByRole("complementary", { name: "Ashe player details" })).toBe(drawer);
+    expect(panel.scrollTop).toBe(76);
   });
   it("restores saved scroll after an initially pending match resolves", async () => {
     useUiStore.getState().ensureSession(data.matchId, data.duration, [1, 2]);
