@@ -14,13 +14,15 @@ Keep Match History open during ARAM Mayhem. When it recognizes three cards, a cl
 
 ![Example Mayhem overlay with Heavy Hitter highlighted in gold and a Heartsteel synergy hint](docs/screenshots/mayhem-ranks.png)
 
-The example above uses sample data. Your ranks come from how often players won with each augment across up to 100 recent Mayhem games in your local library. All ten players count. Augments with fewer than 10 picks stay unranked. The letter compares each augment with the full ranked pool. S covers the top 10%, A the next 20%, B the next 30%, and C the rest. These are local trends across champions and patches.
+The example above uses sample local ranks. **Pick rank** shows how popular each augment is in [ARAMMayhem.com’s limited sample](https://arammayhem.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The app matches English names to the published ranks. The overlay shows the source patch. Missing ranks appear as a dash. The app downloads the same public file for everyone without sending game details, checks for updates after 24 hours and can use a cached copy for up to 14 days when offline.
+
+**Local** measures outcomes separately. Your ranks come from how often players won with each augment across up to 100 recent Mayhem games in your local library. All ten players count. Augments with fewer than 10 picks stay unranked. The letter compares each augment with the full ranked pool. S covers the top 10%, A the next 20%, B the next 30%, and C the rest. These are local trends across champions and patches.
 
 After a game, open **Overview** and hover or focus your chosen augment. **Passed** lists the other cards in the final offer. **Rerolled** lists cards you swapped out. Move onto an alternative to read its description.
 
 <img src="docs/screenshots/mayhem-choices.png" width="360" alt="Goliath tooltip showing Back To Basics and King Me passed, with Final Form and RISE rerolled">
 
-The Windows app uses local OCR to read English card names from the foreground League window and the [Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api) for build context. It saves recognized offers in the library under `cache/offers` and discards screen images. Rapid rerolls, unreadable cards and exclusive fullscreen can affect capture. Only choices that match your recorded picks appear after the game. Earlier games cannot recover unseen cards. Launch with `--disable-augment-companion` to turn off capture and the overlay.
+The Windows app uses local OCR to read English card names from the foreground League window and the [Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api) for build context. It saves recognized offers in the library under `cache/offers` and discards screen images. Rapid rerolls, unreadable cards and exclusive fullscreen can affect capture. Only choices that match your recorded picks appear after the game. Earlier games cannot recover unseen cards. Turn off **Settings → Mayhem augment overlay** to stop both capture and the overlay immediately across all profiles. Saved choices stay available. The launch flag `--disable-augment-companion` keeps the overlay off for one session.
 
 ## What you can see beyond the League client scoreboard
 

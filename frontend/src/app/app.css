@@ -582,6 +582,71 @@ small {
   margin-inline-end: 8px;
 }
 
+.mayhem-heading,
+.mayhem-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mayhem-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mayhem-heading h3,
+.mayhem-preview {
+  margin: 0;
+}
+.mayhem-toggle {
+  cursor: pointer;
+  min-width: 78px;
+  color: var(--cream);
+}
+.mayhem-toggle input[type="checkbox"] {
+  appearance: none;
+  margin: 0;
+  width: 40px;
+  height: 22px;
+  border-radius: 20px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  background: #010a13;
+  cursor: pointer;
+}
+.mayhem-toggle input::before {
+  display: block;
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cream);
+}
+.mayhem-toggle input:checked {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.mayhem-toggle input:checked::before {
+  transform: translateX(18px);
+  background: #010a13;
+}
+.mayhem-toggle input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.mayhem-toggle input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.mayhem-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mayhem-preview figcaption {
+  font-size: 13px;
+  color: var(--gold);
+  margin-top: 6px;
+}
+
 .settings-path {
   overflow-wrap: anywhere;
 }

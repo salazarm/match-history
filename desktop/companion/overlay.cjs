@@ -120,13 +120,20 @@ function escapeHtml(s) {
 }
 function renderOffers(cards, session) {
   const offers = describe(cards, session);
+  const picks = session.publicPicks;
+  const source = picks ? `Patch ${picks.patch}${picks.stale ? " · Cached" : ""}` : "Offline";
+  const popularity = (name) => {
+    const rank = picks?.ranks.get(key(name));
+    return rank ? `#${rank}` : "—";
+  };
   const hasHint = offers.some((offer) => offer.hint);
   const columns = offers
     .map(
       ({ name, place, tier, rank, games, hint }) => `
  <article class="p${place}">
  <header>${icon(name, session)}<b>${escapeHtml(name)}</b></header>
- <div>${tier ? `<em>${tier}</em><strong>#${rank}</strong>` : "Unranked"}<span>· ${games} ${games === 1 ? "pick" : "picks"}</span></div>
+ <div><span>Local</span>${tier ? `<em>${tier}</em><strong>#${rank}</strong>` : "Unranked"}<span>· ${games} ${games === 1 ? "pick" : "picks"}</span></div>
+ <div class="popular">Pick rank <strong>${popularity(name)}</strong></div>
  ${hint ? `<small>✦ ${escapeHtml(hint)}</small>` : hasHint ? "<small>&nbsp;</small>" : ""}
  </article>`,
     )
@@ -143,7 +150,8 @@ function renderOffers(cards, session) {
  b{font:600 16px/1.1 Georgia,serif;overflow-wrap:anywhere}
  strong{font-size:17px;color:var(--accent)}em{color:#06131d;background:var(--accent);font:bold 15px/20px Georgia;width:21px;border-radius:3px}
  span,footer{color:#b4bfc1;font-size:12px}small{color:#71dbce;font-size:13px}footer{line-height:18px}
- @media(max-width:700px){b{font-size:14px}header{flex-direction:column;gap:3px}footer{font-size:11px}}
- </style><main>${columns}</main><footer>Mayhem · All players in up to 100 recent local games · Minimum 10 picks</footer>`;
+ .popular,.popular strong{color:#c8dbe9;font-size:13px}
+ @media(max-width:700px){b{font-size:14px}header{flex-direction:column;gap:3px}footer{font-size:10px}div{gap:4px;font-size:12px}span{font-size:11px}}
+ </style><main>${columns}</main><footer>Local · Last 100 games · 10+ picks &nbsp; | &nbsp; Pick rank · ARAMMayhem.com · ${source}</footer>`;
 }
 module.exports = { renderOffers, readBuild, describe, buildContext };

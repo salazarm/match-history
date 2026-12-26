@@ -169,8 +169,22 @@ else {
               record,
             })
           : null;
+        const overlayAvailable =
+          process.platform === "win32" && !process.argv.includes("--disable-augment-companion");
+        let stopOverlay;
+        const setOverlay = (enabled) => {
+          if (enabled && overlayAvailable) {
+            stopOverlay ??= require("./companion/recorder.cjs").startCompanion(root);
+          } else {
+            stopOverlay?.();
+            stopOverlay = undefined;
+          }
+        };
+        window.once("closed", () => setOverlay(false));
         if (app.isPackaged)
           configureSettings({
+            overlayAvailable,
+            setOverlay,
             ipcMain,
             app,
             window,
@@ -180,11 +194,7 @@ else {
           });
         await window.loadURL("match-history://app/history.html");
         if (updates) updates.start();
-        if (process.platform === "win32" && !process.argv.includes("--disable-augment-companion")) {
-          const { startCompanion } = require("./companion/recorder.cjs");
-          const stop = startCompanion(root);
-          window.once("closed", stop);
-        }
+        setOverlay(!app.isPackaged || readSettings(userData).mayhemOverlay !== false);
       } catch (error) {
         record("startup-error", { message: error.message, stack: error.stack });
         if (!closing) dialog.showErrorBox("Match History could not start", error.message);

@@ -94,3 +94,57 @@ test("synergy follows the active player's build and only confirmed choices", () 
   assert.deepEqual(hints(["Vulnerability"], [{ cards: ["It's Critical"] }]), [""]);
   assert.match(hints(["Vulnerability"], [{ picked: "It's Critical" }])[0], /Critical/);
 });
+
+const { publicPicks, parsePicks } = require("./public-picks.cjs");
+test("public popularity stays distinct from local tiers even for sparse picks", () => {
+  const publicData = parsePicks({
+    schemaVersion: 1,
+    meta: { patch: "26.24" },
+    rows: [
+      { name: { en: "Big Brain" }, pickRateRank: 1 },
+      { name: { en: "Old" }, retiredPatch: "26.23", pickRateRank: 2 },
+    ],
+  });
+  assert.equal(publicData.ranks.size, 1);
+  const html = renderOffers(["Big Brain", "Old", "Other"], {
+    rows: [],
+    ranks: new Map(),
+    catalog: {},
+    publicPicks: publicData,
+  });
+  assert.match(html, /Pick rank <strong>#1/);
+  assert.match(html, /Patch 26.24/);
+  assert.equal(html.match(/Unranked/g).length, 3);
+  assert.equal(html.match(/Pick rank <strong>—/g).length, 2);
+  assert.throws(() => parsePicks({ schemaVersion: 1, meta: { patch: "<script>" }, rows: [] }));
+});
+test("public feed caches for a day and expires offline after two weeks", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mh-popularity-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const data = {
+    schemaVersion: 1,
+    meta: { patch: "26.24" },
+    rows: [{ name: { en: "Goliath" }, pickRateRank: 25 }],
+  };
+  let calls = 0;
+  const fetcher = async (url) => {
+    calls++;
+    assert.equal(url, "https://arammayhem.com/data/v1/latest/augments.json");
+    return Response.json(data);
+  };
+  assert.equal((await publicPicks(root, fetcher)).ranks.get("goliath"), 25);
+  await publicPicks(root, fetcher);
+  assert.equal(calls, 1);
+  const offline = async () => {
+    throw new Error("offline");
+  };
+  const age = (days) =>
+    fs.writeFileSync(
+      path.join(root, "cache/aram-mayhem-picks.json"),
+      JSON.stringify({ saved: Date.now() - days * 86400000, data }),
+    );
+  age(2);
+  assert.equal((await publicPicks(root, offline)).stale, true);
+  age(15);
+  assert.equal(await publicPicks(root, offline), undefined);
+});

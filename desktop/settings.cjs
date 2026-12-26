@@ -41,7 +41,16 @@ function acceptsSettingsRequest(event, window) {
   );
 }
 
-function configureSettings({ ipcMain, app, window, dialog, userData, origin }) {
+function configureSettings({
+  ipcMain,
+  app,
+  window,
+  dialog,
+  userData,
+  origin,
+  overlayAvailable,
+  setOverlay,
+}) {
   const snapshot = () => {
     const settings = readSettings(userData);
     const profile = activeProfile(settings);
@@ -54,6 +63,8 @@ function configureSettings({ ipcMain, app, window, dialog, userData, origin }) {
     }
     return {
       ...settings,
+      overlayAvailable,
+      mayhemOverlay: overlayAvailable && settings.mayhemOverlay !== false,
       connected,
       customLibrary: profile.library !== defaultLibrary(userData, profile),
     };
@@ -72,6 +83,18 @@ function configureSettings({ ipcMain, app, window, dialog, userData, origin }) {
     const settings = readSettings(userData);
     const profile = activeProfile(settings);
     switch (request?.kind) {
+      case "mayhem-overlay": {
+        if (!overlayAvailable || typeof request.enabled !== "boolean")
+          throw new Error("Overlay setting unavailable.");
+        writeSettings(userData, { ...settings, mayhemOverlay: request.enabled });
+        try {
+          setOverlay(request.enabled);
+        } catch (error) {
+          writeSettings(userData, settings);
+          throw error;
+        }
+        break;
+      }
       case "connect": {
         const response = await fetch(origin + "/api/profile/connect", {
           method: "POST",

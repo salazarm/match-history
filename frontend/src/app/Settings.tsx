@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { z } from "zod";
 
+import overlayPreview from "../../../docs/screenshots/mayhem-ranks.png";
+
 const LeagueInstallationSchema = z.object({ directory: z.string().nullable() });
 
 const SettingsSchema = z.object({
@@ -9,11 +11,14 @@ const SettingsSchema = z.object({
     z.object({ id: z.string(), name: z.string(), library: z.string(), league: z.string() }),
   ),
   connected: z.boolean(),
+  overlayAvailable: z.boolean(),
+  mayhemOverlay: z.boolean(),
   customLibrary: z.boolean(),
 });
 
 type SettingsSnapshot = z.infer<typeof SettingsSchema>;
 type Change =
+  | { kind: "mayhem-overlay"; enabled: boolean }
   | { kind: "create"; name: string }
   | { kind: "switch"; id: string }
   | { kind: "league" | "library" | "default-league" | "default-library" | "connect" };
@@ -101,6 +106,42 @@ export function Settings() {
       {bridge && !settings && !error && <p role="status">Loading settings…</p>}
       {settings && profile && (
         <fieldset disabled={busy}>
+          <section>
+            <div className="mayhem-heading">
+              <h3 id="mayhem-label">Mayhem augment overlay</h3>
+              <label className="mayhem-toggle">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-checked={settings.mayhemOverlay}
+                  aria-labelledby="mayhem-label"
+                  aria-describedby="mayhem-description"
+                  checked={settings.mayhemOverlay}
+                  disabled={!settings.overlayAvailable}
+                  onChange={(event) =>
+                    void change({ kind: "mayhem-overlay", enabled: event.currentTarget.checked })
+                  }
+                />
+                {settings.mayhemOverlay ? "On" : "Off"}
+              </label>
+            </div>
+            <p id="mayhem-description">
+              {settings.overlayAvailable
+                ? "Compare local performance with ARAMMayhem.com pick popularity. Turning this off stops the overlay and card capture for all profiles. Saved choices stay in your history."
+                : "Disabled at launch. Reopen Match History without --disable-augment-companion to enable it."}
+            </p>
+            <figure className="mayhem-preview">
+              <img
+                src={overlayPreview}
+                width="840"
+                height="150"
+                alt="Three augment cards with Heavy Hitter ranked highest and a Heartsteel synergy hint"
+              />
+              <figcaption>
+                Preview with sample local ranks · Pick rank #1 means most popular
+              </figcaption>
+            </figure>
+          </section>
           <section>
             <h3>Profiles</h3>
             <p>

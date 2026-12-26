@@ -3,12 +3,13 @@ const { BrowserWindow, screen } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { observe, rankings, recordOffer } = require("./choices.cjs");
+const { publicPicks } = require("./public-picks.cjs");
 const { startReader } = require("./ocr.cjs");
 const { renderOffers, readBuild } = require("./overlay.cjs");
 function show(panel, session, cards) {
   const { x, y, width } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const w = Math.min(width - 16, 840);
-  const h = w < 700 ? 154 : 126;
+  const h = w < 700 ? 182 : 150;
   const html = renderOffers(cards, session);
   panel.setBounds({ x: x + Math.floor((width - w) / 2), y: y + 12, width: w, height: h });
   panel
@@ -129,6 +130,11 @@ function startCompanion(root, packages) {
       session.rerolled = [...last.rerolled];
     }
     const target = session;
+    publicPicks(root).then((picks) => {
+      if (session !== target) return;
+      target.publicPicks = picks;
+      if (target.visible && target.cards && panel) show(panel, target, target.cards);
+    });
     rankings(root, catalog, live.matchId.split("_")[1])
       .then((ranks) => {
         if (session !== target) return;
