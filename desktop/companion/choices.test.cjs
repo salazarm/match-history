@@ -89,7 +89,7 @@ test("synergy follows the active player's build and only confirmed choices", () 
     describe(cards, { ranks: new Map(), rows, build }).map((r) => r.hint);
   assert.deepEqual(hints(["Heavy Hitter", "Dashing", "Vulnerability"]), [
     "Pairs with Heartsteel",
-    "Ahri · Mobility",
+    "Ahri Â· Mobility",
     "",
   ]);
   assert.deepEqual(hints(["Vulnerability"], [{ cards: ["It's Critical"] }]), [""]);
@@ -148,4 +148,39 @@ test("public feed caches for a day and expires offline after two weeks", async (
   assert.equal((await publicPicks(root, offline)).stale, true);
   age(15);
   assert.equal(await publicPicks(root, offline), undefined);
+});
+
+const { cardsFromLines } = require("./ocr.cjs");
+test("first offer shows aligned partial slots without inventing a choice and resolves a wrapped title", () => {
+  const names = new Map([
+    ["bigbrain", "Big Brain"],
+    ["goliath", "Goliath"],
+    ["heavyhitter", "Heavy Hitter"],
+  ]);
+  const left = { text: "Big Brain", x: 0.22, y: 0.3 },
+    center = { text: "Goliath", x: 0.5, y: 0.31 },
+    right = { text: "Heavy Hitter", x: 0.78, y: 0.3 };
+  for (const missing of [0, 1, 2]) {
+    const row = [left, center, right];
+    row.splice(missing, 1);
+    const cards = cardsFromLines(row, names);
+    assert.equal(cards[missing], "");
+    assert.equal(cards.filter(Boolean).length, 2);
+    const html = renderOffers(cards, {
+      catalog: {},
+      rows: [],
+      ranks: new Map([["goliath", { rank: 1, games: 10 }]]),
+    });
+    assert.match(html, /Reading card/);
+    assert.doesNotMatch(html, /class="p1"/);
+  }
+  assert.equal(cardsFromLines([center], names), null);
+  assert.equal(cardsFromLines([center, { ...right, y: 0.6 }], names), null);
+  assert.deepEqual(
+    cardsFromLines(
+      [left, center, { ...right, text: "Heavy" }, { ...right, text: "Hitter", y: 0.37 }],
+      names,
+    ),
+    ["Big Brain", "Goliath", "Heavy Hitter"],
+  );
 });

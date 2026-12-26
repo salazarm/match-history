@@ -5,18 +5,37 @@ const { createInterface } = require("node:readline");
 const { key } = require("./choices.cjs");
 
 function cardsFromLines(lines, names) {
-  const matches = lines.filter(
-    (line) => typeof line.text === "string" && names.has(key(line.text)),
+  const valid = lines.filter(
+    (l) => typeof l?.text === "string" && Number.isFinite(l.x) && Number.isFinite(l.y),
   );
-  for (const match of matches) {
-    const row = matches
-      .filter((line) => Math.abs(line.y - match.y) < 0.045)
-      .sort((a, b) => a.x - b.x);
-    if (row.length !== 3 || row[1].x - row[0].x < 0.12 || row[2].x - row[1].x < 0.12) continue;
-    const cards = row.map((line) => names.get(key(line.text)));
-    if (new Set(cards).size === 3) return cards;
+  const matches = [];
+  for (const line of valid) {
+    const title = key(line.text);
+    if (!title) continue;
+    const next = valid.find(
+      (l) => Math.abs(l.x - line.x) < 0.055 && l.y > line.y + 0.015 && l.y - line.y < 0.105,
+    );
+    const wrapped = next && names.get(title + key(next.text));
+    const name = wrapped || names.get(title);
+    if (name) matches.push({ ...line, name });
   }
-  return null;
+  let partial = null;
+  for (const match of matches) {
+    const row = matches.filter((l) => Math.abs(l.y - match.y) < 0.055).sort((a, b) => a.x - b.x);
+    if (new Set(row.map((l) => l.name)).size !== row.length) continue;
+    if (row.length === 3 && row[1].x - row[0].x >= 0.12 && row[2].x - row[1].x >= 0.12)
+      return row.map((l) => l.name);
+    if (row.length !== 2) continue;
+    // Card centers are symmetric around the middle of the League window.
+    const slots = ["", "", ""];
+    for (const l of row) {
+      if (Math.abs(l.x - 0.5) < 0.065) slots[1] = l.name;
+      else if (Math.abs(l.x - 0.5) >= 0.15 && Math.abs(l.x - 0.5) < 0.42)
+        slots[l.x < 0.5 ? 0 : 2] = l.name;
+    }
+    if (slots.filter(Boolean).length === 2) partial = slots;
+  }
+  return partial;
 }
 
 function startReader(catalog, onCards, onExit) {
@@ -27,7 +46,7 @@ function startReader(catalog, onCards, onExit) {
     while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) {
       $lines=@(Read-LeagueCards)
       ConvertTo-Json -InputObject $lines -Compress
-      Start-Sleep -Milliseconds 600
+      Start-Sleep -Milliseconds 350
     }`;
   const reader = spawn(
     "powershell.exe",

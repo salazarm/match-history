@@ -15,7 +15,7 @@ function show(panel, session, cards) {
   panel
     .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html))
     .then(() => {
-      if (panel.isDestroyed() || session.cards !== cards || !session.visible) return;
+      if (panel.isDestroyed() || session.displayCards !== cards || !session.visible) return;
       panel.showInactive();
       // On Windows, showing a non-focusable window can clear its initial topmost flag.
       panel.setAlwaysOnTop(true, "screen-saver");
@@ -59,15 +59,21 @@ function startCompanion(root, packages) {
     }
 
     session.absent = 0;
-    const changed = recordOffer(session, cards, Date.now());
-    if (changed) save();
-    else if (session.visible || !session.cards) return;
+    if (session.visible && cards.every((name, i) => name === session.displayCards[i])) return;
+    if (cards.every(Boolean) && recordOffer(session, cards, Date.now())) save();
+    session.displayCards = cards;
     session.visible = true;
     const target = session;
-    const currentCards = session.cards;
+    const currentCards = cards;
     target.build = undefined;
     readBuild().then((build) => {
-      if (build && session === target && target.cards === currentCards && target.visible && panel) {
+      if (
+        build &&
+        session === target &&
+        target.displayCards === currentCards &&
+        target.visible &&
+        panel
+      ) {
         target.build = build;
         show(panel, target, currentCards);
       }
@@ -82,7 +88,7 @@ function startCompanion(root, packages) {
       });
       panel.setIgnoreMouseEvents(true);
     }
-    show(panel, session, session.cards);
+    show(panel, session, cards);
   }
   function tick() {
     let live;
@@ -136,13 +142,14 @@ function startCompanion(root, packages) {
     publicPicks(root).then((picks) => {
       if (session !== target) return;
       target.publicPicks = picks;
-      if (target.visible && target.cards && panel) show(panel, target, target.cards);
+      if (target.visible && target.displayCards && panel) show(panel, target, target.displayCards);
     });
     rankings(root, catalog, live.matchId.split("_")[1])
       .then((ranks) => {
         if (session !== target) return;
         target.ranks = ranks;
-        if (target.visible && target.cards && panel) show(panel, target, target.cards);
+        if (target.visible && target.displayCards && panel)
+          show(panel, target, target.displayCards);
       })
       .catch(() => console.warn("Local rankings unavailable"));
     if (!packages) {
@@ -154,7 +161,7 @@ function startCompanion(root, packages) {
         },
         () => {
           if (session === current) {
-            retryAt = Date.now() + 60000;
+            retryAt = Date.now() + 5000;
             reset();
           }
         },
@@ -196,6 +203,7 @@ function startCompanion(root, packages) {
         } else if (data.key === "picked_augment") {
           const choice = observe(session, data.key, data.value);
           if (choice) {
+            session.visible = false;
             session.rows.at(-1).picked = choice.picked;
             save();
             panel?.hide();
@@ -203,7 +211,8 @@ function startCompanion(root, packages) {
         }
       });
     });
-  const timer = setInterval(tick, 2000);
+  tick();
+  const timer = setInterval(tick, 1000);
   return () => {
     clearInterval(timer);
     reset();

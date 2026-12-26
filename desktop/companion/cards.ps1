@@ -31,7 +31,9 @@ function Read-CardText($image) {
     $result=Read-Operation ($engine.RecognizeAsync($bitmap)) $resultType
     foreach ($line in $result.Lines) {
       $rect=($line.Words | Select-Object -First 1).BoundingRect
-      [pscustomobject]@{text=$line.Text;x=[double]@($rect.X)[0]/$image.Width;y=[double]@($rect.Y)[0]/$image.Height}
+      $last=($line.Words | Select-Object -Last 1).BoundingRect
+      $center=([double]@($rect.X)[0]+[double]@($last.X)[0]+[double]@($last.Width)[0])/2
+      [pscustomobject]@{text=$line.Text;x=$center/$image.Width;y=[double]@($rect.Y)[0]/$image.Height}
     }
   } finally {
     if ($bitmap) {$bitmap.Dispose()}

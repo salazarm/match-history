@@ -53,7 +53,7 @@ function synergy(name, build, rows) {
   );
   const { champion, items = [], stats = {} } = build ?? {};
   const burns = items.includes(6653)
-    ? "Liandry’s"
+    ? "Liandryâ€™s"
     : items.includes(2503)
       ? "Blackfire Torch"
       : null;
@@ -62,23 +62,23 @@ function synergy(name, build, rows) {
     if (id === "heavyhitter" && picked.has("goliath")) return "Scales with Goliath";
     if (items.includes(3084)) return "Pairs with Heartsteel";
     if (champion === "Dr. Mundo" || champion === "Sion" || champion === "Cho'Gath")
-      return champion + " · Health scaling";
+      return champion + " Â· Health scaling";
     if (stats.maxHealth >= 2000)
       return Math.round(stats.maxHealth).toLocaleString("en-US") + " max health";
   }
   if (["marksmage", "bigbrain"].includes(id) && stats.abilityPower >= 50)
     return Math.round(stats.abilityPower) + " ability power";
-  if (["infernalconduit", "vulnerability"].includes(id) && burns) return burns + " · Burn";
+  if (["infernalconduit", "vulnerability"].includes(id) && burns) return burns + " Â· Burn";
   if (id === "dashing" && ["Ahri", "Riven", "Lucian", "Ezreal", "Vayne"].includes(champion))
-    return champion + " · Mobility";
+    return champion + " Â· Mobility";
   if (
     ["jeweledgauntlet", "criticalhealing", "vulnerability"].includes(id) &&
     picked.has("itscritical")
   )
-    return "Pairs with It’s Critical";
+    return "Pairs with Itâ€™s Critical";
   if (id === "itscritical" && picked.has("jeweledgauntlet")) return "Jeweled Gauntlet";
   if (["mysticpunch", "lightningstrikes", "sapmagic"].includes(id) && items.includes(3124))
-    return "Guinsoo’s Rageblade";
+    return "Guinsooâ€™s Rageblade";
   if (["mysticpunch", "masterofduality", "sapmagic"].includes(id) && stats.attackSpeed >= 1.4)
     return stats.attackSpeed.toFixed(2) + " attacks / sec";
   return "";
@@ -89,7 +89,8 @@ function describe(cards, { ranks, build, rows }) {
   return cards.map((name, i) => {
     const score = scores[i],
       rank = score?.rank;
-    const place = rank ? 1 + scores.filter((s) => s?.rank < rank).length : 0;
+    const place =
+      rank && cards.every(Boolean) ? 1 + scores.filter((s) => s?.rank < rank).length : 0;
     const percentile = (rank - 1) / count;
     const tier = rank
       ? percentile < 0.1
@@ -121,20 +122,22 @@ function escapeHtml(s) {
 function renderOffers(cards, session) {
   const offers = describe(cards, session);
   const picks = session.publicPicks;
-  const source = picks ? `Patch ${picks.patch}${picks.stale ? " · Cached" : ""}` : "Offline";
+  const source = picks ? `Patch ${picks.patch}${picks.stale ? " Â· Cached" : ""}` : "Offline";
   const popularity = (name) => {
     const rank = picks?.ranks.get(key(name));
     return rank ? `#${rank}` : picks ? "N/A" : "Offline";
   };
   const hasHint = offers.some((offer) => offer.hint);
   const columns = offers
-    .map(
-      ({ name, place, tier, rank, games, hint }) => `
+    .map(({ name, place, tier, rank, games, hint }) =>
+      !name
+        ? '<article class="p0"><span>Reading card…</span></article>'
+        : `
  <article class="p${place}">
  <header>${icon(name, session)}<b>${escapeHtml(name)}</b></header>
- <div><span>Local</span>${tier ? `<em>${tier}</em><strong>#${rank}</strong>` : "Unranked"}<span>· ${games} ${games === 1 ? "pick" : "picks"}</span></div>
+ <div><span>Local</span>${tier ? `<em>${tier}</em><strong>#${rank}</strong>` : "Unranked"}<span>Â· ${games} ${games === 1 ? "pick" : "picks"}</span></div>
  <div class="popular">ARAMMayhem.com <strong>${popularity(name)}</strong></div>
- ${hint ? `<small>✦ ${escapeHtml(hint)}</small>` : hasHint ? "<small>&nbsp;</small>" : ""}
+ ${hint ? `<small>âœ¦ ${escapeHtml(hint)}</small>` : hasHint ? "<small>&nbsp;</small>" : ""}
  </article>`,
     )
     .join("");
@@ -152,6 +155,6 @@ function renderOffers(cards, session) {
  span,footer{color:#b4bfc1;font-size:12px}small{color:#71dbce;font-size:13px}footer{line-height:18px}
  .popular{color:#91dcd6;font-weight:600}.popular strong{color:#91dcd6;font-size:17px}
  @media(max-width:700px){b{font-size:14px}header{flex-direction:column;gap:3px}footer{font-size:10px}div{gap:4px;font-size:12px}.popular{font-size:11px}.popular strong{font-size:14px}span{font-size:11px}}
- </style><main>${columns}</main><footer>Local performance · 10+ picks in 100 games &nbsp; | &nbsp; ARAMMayhem.com pick rank · ${source}</footer>`;
+ </style><main>${columns}</main><footer>Local performance Â· 10+ picks in 100 games &nbsp; | &nbsp; ARAMMayhem.com pick rank Â· ${source}</footer>`;
 }
 module.exports = { renderOffers, readBuild, describe, buildContext };
