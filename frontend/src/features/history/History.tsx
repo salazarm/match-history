@@ -13,6 +13,7 @@ import { Portrait } from "../../components/Portrait";
 import { ProgressIndicator } from "../../components/ProgressIndicator";
 import { clock, dateLabel, modeLabel, number, patchLabel } from "../../domain/format";
 import type { HistoryRow } from "../../domain/model";
+import { PostgameReview } from "../lab/DecoderLab";
 import "./history.css";
 
 export type HistoryFilters = {
@@ -254,6 +255,7 @@ export function History() {
   ];
   return (
     <section className="history">
+      <PostgameReview />
       <div className="history-toolbar">
         <input
           ref={search}

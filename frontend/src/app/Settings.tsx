@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { z } from "zod";
-
 import overlayPreview from "../../../docs/screenshots/mayhem-ranks.png";
+import { DecoderLab } from "../features/lab/DecoderLab";
 
 const LeagueInstallationSchema = z.object({ directory: z.string().nullable() });
 
@@ -218,6 +218,7 @@ export function Settings() {
           </section>
         </fieldset>
       )}
+      <DecoderLab />
     </section>
   );
 }

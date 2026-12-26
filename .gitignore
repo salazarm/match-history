@@ -37,3 +37,6 @@ test-results/
 Thumbs.db
 
 /renderer/
+
+# Local review labels and replay evidence
+/decoder-lab/

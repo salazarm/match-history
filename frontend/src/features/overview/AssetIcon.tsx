@@ -1597,7 +1597,11 @@ export function AssetIcon({
     kind === "augments" && player?.isSelf
       ? data.augmentChoices?.find((row) => row.picked === id)
       : undefined;
-  const interactive = grants.length > 0 || Boolean(choice);
+  const localGrant =
+    canShowGrants && !grants.length && (time ?? data.duration) >= data.duration
+      ? data.localGrants?.find((g) => g.participantId === participantId && g.marker === id)
+      : undefined;
+  const interactive = grants.length > 0 || Boolean(choice) || Boolean(localGrant);
   const show = () => {
     window.clearTimeout(closeTimer.current);
     const rect = anchor.current?.getBoundingClientRect();
@@ -1744,6 +1748,23 @@ export function AssetIcon({
               from={from}
               showGrants={false}
             />
+          ) : localGrant ? (
+            <>
+              <small>
+                {localGrant.source === "confirmed"
+                  ? "Confirmed by you"
+                  : "Inferred from local replays"}
+              </small>
+              <AugmentList
+                ids={localGrant.ids}
+                participantId={participantId}
+                catalog={catalog}
+                data={data}
+                time={time}
+                from={from}
+                showGrants={false}
+              />
+            </>
           ) : (
             <p>No granted augment could be identified in this recording.</p>
           )}

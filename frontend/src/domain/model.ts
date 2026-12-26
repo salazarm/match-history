@@ -746,6 +746,16 @@ export const MatchDataSchema = z.object({
     .default({ events: [], purchases: [] }),
   matchDetails: DetailsSchema.nullable().optional(),
   advancedStats: AdvancedStatsSchema.optional(),
+  localGrants: z
+    .array(
+      z.object({
+        participantId: z.number(),
+        marker: z.number(),
+        ids: z.array(z.number()),
+        source: z.enum(["confirmed", "inferred"]),
+      }),
+    )
+    .optional(),
   augmentChoices: z
     .array(
       z.object({

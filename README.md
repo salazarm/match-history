@@ -24,6 +24,14 @@ After a game, open **Overview** and hover or focus your chosen augment. **Passed
 
 The Windows app uses local OCR to read English card names from the foreground League window and the [Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api) for build context. It saves recognized offers in the library under `cache/offers` and discards screen images. Rapid rerolls, unreadable cards and exclusive fullscreen can affect capture. Only choices that match your recorded picks appear after the game. Earlier games cannot recover unseen cards. Turn off **Settings → Mayhem augment overlay** to stop both capture and the overlay immediately across all profiles. Saved choices stay available. The launch flag `--disable-augment-companion` keeps the overlay off for one session.
 
+## Teach the local decoder
+
+When the latest game leaves an open question, History offers up to two optional questions. Select **Review** to confirm a reward, identify a replacement, report a tooltip total or answer a question about a specific cast. Choose **I don't remember** to skip a question or **Dismiss** to hide that game's prompt.
+
+Open **Settings > Decoder Lab** to edit or clear answers, revisit skipped questions, inspect support and conflicts by replay build, or switch off **Ask after games**. **Review last 30 games** reads recent local match files and available replays. It does not download missing replays. Keep the `decoder-lab` directory with your library to preserve your answers.
+
+On supported 16.24 builds, the lab looks for pairs of effects on the same champion during the same replay tick. Suggestions require examples from other games on different champions. An inferred reward needs at least three other matches with no known conflict. The final scoreboard distinguishes inferred rewards from your confirmations. Neither changes verified damage totals. A missing observation in the compatibility report can mean a mechanic never triggered or the decoder lacks coverage.
+
 ## What you can see beyond the League client scoreboard
 
 | Feature                 | What you can review                                                                                                                                     |

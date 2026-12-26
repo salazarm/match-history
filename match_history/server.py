@@ -22,6 +22,7 @@ from match_history.maintenance.import_current_damage import run as import_curren
 from match_history.replay.adapters import decode_replay
 from match_history.runtime_paths import APP_ROOT, league_installation_directory, state_directory
 from match_history.storage.backend import Backend, import_batch
+from match_history.storage.decoder_lab import DecoderLab
 from match_history.storage.import_requests import ImportRequests
 from match_history.storage.library import ReplayLibrary, _read_json
 
@@ -135,6 +136,20 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Origin") not in (None, "http://" + self.headers.get("Host", "")):
             return self.send_json(403, {"error": "Use the app to request an import"})
+        if self.path == "/api/decoder-lab":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 4096:
+                    return self.send_json(400, {"error": "Invalid review size"})
+                return self.send_json(
+                    200, self.server.lab.update(json.loads(self.rfile.read(length)))
+                )
+            except ValueError, TypeError:
+                return self.send_json(
+                    400, {"error": "Could not save this review. Check your answer."}
+                )
+            except OSError:
+                return self.send_json(503, {"error": "Could not save local answers."})
         if self.path == "/api/diagnostics":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -304,6 +319,24 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         route = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlsplit(self.path).path))
+        if route in ("/api/decoder-lab", "/api/decoder-lab/latest"):
+            try:
+                result = self.server.lab.snapshot()
+                if route.endswith("/latest"):
+                    result = {
+                        **result,
+                        "models": [],
+                        "items": [],
+                        "coverage": {},
+                        "questions": [
+                            q for q in result["questions"] if q["match"] == result["latest"]
+                        ],
+                    }
+                return self.send_json(200, result)
+            except ValueError, OSError:
+                return self.send_json(503, {"error": "Could not read local answers."})
+        if route.startswith("/decoder-lab/"):
+            return self.send_json(404, {"error": "Not found"})
         if route == "/api/profile/league-installation":
             return self.send_json(200, {"directory": league_installation_directory()})
         artwork = re.fullmatch(r"/api/artwork/([A-Za-z0-9]{1,40})/([0-9]{1,9})\.jpg", route)
@@ -376,11 +409,18 @@ class Handler(SimpleHTTPRequestHandler):
                 ):
                     return self.send_json(404, {"error": "Match is not in the library"})
                 data = match_data(document, HERE)
+                if hasattr(self.server, "lab"):
+                    try:
+                        data["localGrants"] = self.server.lab.snapshot()["predictions"].get(
+                            match_api[1], []
+                        )
+                    except OSError, ValueError:
+                        pass
                 if revision == match_revision(match_api[1], HERE):
                     data["revision"] = revision
                     return self.send_json(200, data)
             return self.send_json(503, {"error": "Match analysis is updating. Please try again."})
-        if route in ("/", "/history.html") or re.fullmatch(
+        if route in ("/", "/history.html", "/settings.html") or re.fullmatch(
             r"/matches/([A-Z0-9]+_[0-9]+|LOCAL_[0-9a-f]{24})\.html", route
         ):
             match_route = re.fullmatch(
@@ -482,6 +522,7 @@ def main():
         client, state_directory(HERE) / "replay-acquisition-state.json", FOLDERS
     )
     requests = ImportRequests(HERE / "cache/manual-imports.json")
+    server.lab = DecoderLab(HERE)
     server.imports = requests
     server.acquirer = acquirer
     server.client = client
@@ -523,6 +564,7 @@ def main():
             try:
                 library.replay_dirs = tuple(acquirer.roots)
                 refresh(library, client, backend, None, requests, sync_client=False)
+                server.lab.scan()
             except Exception as error:
                 print("Import refresh failed:", type(error).__name__, str(error), flush=True)
             time.sleep(15)

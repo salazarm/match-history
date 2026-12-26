@@ -1,0 +1,114 @@
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.lab-row > div:first-child {
+  flex: 1;
+  min-width: 160px;
+}
+.lab-banner,
+.lab-review {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 14px 18px;
+  color: var(--cream);
+}
+.lab-banner {
+  margin-top: 10px;
+  border-left: 3px solid var(--gold);
+}
+.lab-banner small,
+.lab-review small,
+.decoder-lab small {
+  display: block;
+  color: var(--gold);
+  margin-top: 4px;
+}
+.lab-review {
+  width: min(550px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  border-color: var(--gold);
+}
+.lab-review::backdrop {
+  background: #010a13cc;
+}
+.lab-review fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.lab-review h2 {
+  font:
+    700 22px Beaufort,
+    serif;
+}
+.lab-review p,
+.decoder-lab p {
+  margin: 9px 0;
+  color: #a09b8c;
+}
+.lab-review input {
+  width: 100%;
+}
+.lab-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  gap: 6px;
+  max-height: 38vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lab-choices button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-height: 54px;
+  color: var(--cream);
+  border-color: var(--border);
+}
+.lab-choices img {
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+}
+.lab-review button[aria-pressed="true"] {
+  background: #163846;
+  border-color: var(--gold);
+  box-shadow: inset 3px 0 var(--gold);
+}
+.decoder-lab summary {
+  cursor: pointer;
+  color: var(--cream);
+  padding: 12px 0;
+}
+.decoder-lab details {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+}
+.decoder-lab a {
+  display: block;
+  color: var(--gold);
+  margin-block: 6px;
+}
+.decoder-lab .lab-row {
+  padding-block: 6px;
+}
+.lab-list {
+  max-height: 340px;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-top: 8px;
+}
+.lab-list > .lab-row {
+  border-bottom: 1px solid var(--border);
+}
+.lab-list:empty::after {
+  content: "No entries yet";
+  display: block;
+  padding: 12px 0;
+}
