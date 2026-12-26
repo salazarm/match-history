@@ -708,6 +708,55 @@ def _counter_bindings(metadata):
     return bindings
 
 
+FINAL_FORM_BUILD = "16.24.846.9498"
+
+
+def _final_form_grants(blocks, ordered, selected):
+    """Match the two simultaneous activation effects, never infer a grant from a pick alone."""
+    from match_history.replay.packets.packet1268_16_24 import ROSTER_IDS
+
+    rosters = {opcode: set() for opcode in ROSTER_IDS}
+    effects = {}
+    signatures = {22: bytes.fromhex("1c65837e"), 23: bytes.fromhex("0bfdae40")}
+    for kind, chunk, time, opcode, entity, payload in blocks:
+        if kind == 2 and chunk == 1 and opcode in rosters:
+            rosters[opcode].add(entity)
+        if kind != 1 or opcode != 311:
+            continue
+        size = len(payload) - 4 if len(payload) in (26, 27) else len(payload)
+        if signatures.get(size) == payload[-9:-5]:
+            effects.setdefault((time, entity, payload[-5:]), set()).add(size)
+    first, second = rosters.values()
+    if (
+        first != second
+        or len(first) != len(ordered)
+        or not first
+        or max(first) - min(first) + 1 != len(first)
+    ):
+        return []
+    identities = dict(zip(sorted(first), ordered, strict=True))
+    grants = {}
+    for (time, entity, _), seen in sorted(effects.items()):
+        participant = identities.get(entity)
+        picks = selected.get(participant, ())
+        if (
+            seen == signatures.keys()
+            and 1238 in picks
+            and 1344 not in picks
+            and not set(picks).intersection({317, 12317, 1237, 1243})
+        ):
+            grants.setdefault(
+                participant,
+                {
+                    "participantId": participant,
+                    "grantingAugmentId": 1238,
+                    "augmentId": 1344,
+                    "firstObservedAt": time,
+                },
+            )
+    return list(grants.values())
+
+
 def extract_replay_augment_trackers(
     path, build, participants, *, selected_augments=None, levels=None
 ):
@@ -763,6 +812,14 @@ def extract_replay_augment_trackers(
             }
             for person in people
         ]
+        if build == FINAL_FORM_BUILD and any(1238 in picks for picks in selected.values()):
+            from match_history.replay.adapters import iter_blocks
+
+            ordered, _ = _footer_roster(path, people, build)
+            grants = _final_form_grants(iter_blocks(path, new_format=True), ordered, selected)
+            if grants:
+                result["status"] = "partial"
+                result["provenance"]["transmuteGrants"] = grants
         return result
     if not any(
         METADATA["augments"].get(str(augment), {}).get("rootSpellHash") is not None

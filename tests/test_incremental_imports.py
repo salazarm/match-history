@@ -64,7 +64,10 @@ class IncrementalImportTests(unittest.TestCase):
             self.assertEqual(library.refresh.call_args.kwargs["match_ids"], {"NA1_2", "NA1_3"})
             self.assertEqual(batch.call_args.kwargs["match_ids"], {"NA1_2", "NA1_3"})
             self.assertEqual(damage.call_args.kwargs["match_ids"], {"NA1_2", "NA1_3"})
-            self.assertEqual([r["matchId"] for r in acquirer.tick.call_args.args[0]], ["NA1_3"])
+            self.assertEqual(
+                [r["matchId"] for r in acquirer.tick.call_args.args[0]], ["NA1_2", "NA1_3"]
+            )
+            self.assertEqual(acquirer.tick.call_args.kwargs["preferred_ids"], {"NA1_3"})
 
     def test_opening_cached_summary_serves_react_shell_and_json_without_generating_pages(self):
         with tempfile.TemporaryDirectory() as folder:

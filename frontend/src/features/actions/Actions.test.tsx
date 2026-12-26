@@ -220,3 +220,12 @@ describe("cast timeline", () => {
     expect(screen.getByText(/2 instances/)).toBeTruthy();
   });
 });
+
+it("offers replay analysis for a timeline and replaces it with real hits on refresh", () => {
+  const { rerender } = render(<Actions data={{ ...data, events: [] }} />);
+  expect(screen.getByRole("button", { name: "Download & analyze" })).toBeTruthy();
+  expect(screen.queryByText("Hits")).toBeNull();
+  rerender(<Actions data={data} />);
+  expect(screen.getByText(/2 instances/)).toBeTruthy();
+  expect(screen.queryByText("Download & analyze")).toBeNull();
+});

@@ -50,6 +50,15 @@ class Client:
 
 
 class AcquisitionTests(unittest.TestCase):
+    def test_prioritizes_eligible_manual_request(self):
+        self.a.tick([match(1), match(2, "2026-11-27T10:00:00Z")], now=NOW, preferred_ids={"NA1_1"})
+        self.assertIn("1", self.client.metadata)
+
+    def test_parked_request_does_not_block_new_match(self):
+        self.a.state["matches"]["NA1_1"] = {"retryAt": (NOW + timedelta(hours=1)).isoformat()}
+        self.a.tick([match(1), match(2)], now=NOW, preferred_ids={"NA1_1"})
+        self.assertIn("2", self.client.metadata)
+
     def test_expired_backoff_retries_instead_of_rearming_from_stale_metadata(self):
         self.a.state["quotaUntil"] = "2026-11-28T00:00:00+00:00"
         self.client.metadata["1"] = {"state": "maxLimitReached"}

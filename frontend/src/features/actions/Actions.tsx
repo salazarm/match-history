@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { AnalyzeButton } from "../../components/AnalyzeButton";
 import { Portrait } from "../../components/Portrait";
 import { clampWindow, TimeWindow } from "../../components/TimeWindow";
 import { clock, number, playerColor } from "../../domain/format";
@@ -124,6 +125,19 @@ export function Actions({
     const p = data.players.find((p) => p.id === id);
     return p ? `${p.champion} · ${p.summoner.split("#")[0]}` : "Unknown";
   };
+  if (!compact && !data.events.length && !data.casts?.events.length) {
+    return (
+      <section className="actions">
+        <h2>Replay needed for Actions</h2>
+        <p>
+          {data.matchId.startsWith("LOCAL_")
+            ? "This local replay has no decoded casts or hits."
+            : "Download the replay to see individual casts and hits. Timeline samples alone cannot show those events."}
+        </p>
+        <AnalyzeButton matchId={data.matchId} />
+      </section>
+    );
+  }
   return (
     <section className={`actions ${compact ? "actions-compact" : ""}`}>
       {!compact && (

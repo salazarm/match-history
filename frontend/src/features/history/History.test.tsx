@@ -185,3 +185,15 @@ describe("history", () => {
     expect(list.scrollTop).toBe(120);
   });
 });
+
+it("keeps analysis available for a graph without individual hits", () => {
+  const row = fixture.matches[2];
+  if (!row) throw Error("Missing fixture");
+  render(
+    <MemoryRouter>
+      <IndividualRow row={row} onWarm={vi.fn()} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("Timeline available")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Download & analyze" })).toBeTruthy();
+});

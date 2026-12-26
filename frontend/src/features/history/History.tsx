@@ -6,8 +6,9 @@ import { useShallow } from "zustand/react/shallow";
 import { warmMatch } from "../../api/assets";
 import { matchQuery } from "../../api/queries";
 import { useCatalog, useHistory } from "../../api/resources";
-import { queueAnalysis, refreshHistory } from "../../api/workflows";
+import { refreshHistory } from "../../api/workflows";
 import { useUiStore } from "../../app/store";
+import { AnalyzeButton } from "../../components/AnalyzeButton";
 import { Portrait } from "../../components/Portrait";
 import { ProgressIndicator } from "../../components/ProgressIndicator";
 import { clock, dateLabel, modeLabel, number, patchLabel } from "../../domain/format";
@@ -40,32 +41,6 @@ export function filterHistory(rows: HistoryRow[], filters: HistoryFilters) {
         .includes(query)
     );
   });
-}
-function AnalyzeButton({ matchId }: { matchId: string }) {
-  const progress = useUiStore((state) => state.progress[matchId]),
-    notify = useUiStore((state) => state.notify),
-    [pending, setPending] = useState(false);
-  const busy =
-    pending ||
-    (!!progress && ["queued", "downloading", "analyzing", "waiting"].includes(progress.status));
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => {
-        setPending(true);
-        Effect.runFork(
-          queueAnalysis(matchId).pipe(
-            Effect.tap(() => Effect.sync(() => notify("Download and analysis queued"))),
-            Effect.catch((error) => Effect.sync(() => notify(error.message))),
-            Effect.ensuring(Effect.sync(() => setPending(false))),
-          ),
-        );
-      }}
-    >
-      {busy ? "Processing…" : "Download & analyze"}
-    </button>
-  );
 }
 export const IndividualRow = memo(function IndividualRow({
   row,
@@ -149,8 +124,14 @@ export const IndividualRow = memo(function IndividualRow({
         >
           Match details
         </Link>
-        {!row.graphReady && <AnalyzeButton matchId={row.matchId} />}
-        <small>{row.graphReady ? "Analysis ready" : "Summary available"}</small>
+        {!row.damageInstancesReady && <AnalyzeButton matchId={row.matchId} />}
+        <small>
+          {row.damageInstancesReady
+            ? "Analysis ready"
+            : row.graphReady
+              ? "Timeline available"
+              : "Summary available"}
+        </small>
         <ProgressIndicator matchId={row.matchId} compact />
       </div>
     </article>
@@ -290,7 +271,7 @@ export function History() {
           onChange={(e) => select({ availability: e.target.value })}
         >
           <option value="all">All games</option>
-          <option value="ready">Analysis ready</option>
+          <option value="ready">Graphs available</option>
           <option value="instances">Damage instances ready</option>
           <option value="summary">Not analyzed</option>
         </select>

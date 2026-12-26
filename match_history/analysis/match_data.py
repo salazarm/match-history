@@ -11,6 +11,7 @@ from match_history.analysis.augment_trackers import attach_recorded_trackers
 from match_history.analysis.damage_counters import add_counter
 from match_history.analysis.damage_origin import refresh_cached_origins
 from match_history.replay.replay_augment_trackers import (
+    FINAL_FORM_BUILD,
     HEARTSTEEL_STICKER_BUILDS,
     project_pandora_replacements,
 )
@@ -64,7 +65,7 @@ def match_data(document, root=None):
     if (
         prior_trackers
         and prior_trackers.get("revision") != TRACKER_REVISION
-        and document["source"].get("build") in HEARTSTEEL_STICKER_BUILDS
+        and document["source"].get("build") in HEARTSTEEL_STICKER_BUILDS | {FINAL_FORM_BUILD}
         and isinstance(relative, str)
     ):
         replay = (root / relative).resolve()

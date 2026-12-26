@@ -57,11 +57,8 @@ def acquire_new(index, client, acquirer, requests):
                 > datetime.fromisoformat(prior["observedAt"]).timestamp()
             ):
                 acquirer.state["matches"].pop(identity, None)
-        manual = [m for m in candidates if m["matchId"] in requests.ids()]
-        if manual:
-            candidates = manual
     return (
-        acquirer.tick(candidates)
+        acquirer.tick(candidates, preferred_ids=requests.ids() if requests else ())
         if candidates or acquirer.state.get("active")
         else {"status": "idle"}
     )
