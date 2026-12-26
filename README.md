@@ -10,7 +10,7 @@ and see what your items and augments contributed while the League client is busy
 
 ## Compare Mayhem augments
 
-Keep Match History open during ARAM Mayhem. When it recognizes three cards, a click-through overlay shows them in the same order as the game. Gold marks the highest-ranked offer, followed by silver and bronze. Ties share a color. A teal star points out a synergy or relevant stat for supported builds. These hints do not change the rankings.
+Keep Match History open during ARAM Mayhem. As soon as it recognizes two aligned card names, the click-through overlay shows them in game order. An unread slot says **Reading card…** while the app retries. Only complete offers are saved. Once all three cards are recognized, gold marks the highest-ranked offer, followed by silver and bronze. Ties share a color. A teal star points out a synergy or relevant stat for supported builds. These hints do not change the rankings.
 
 ![Example Mayhem overlay with Heavy Hitter highlighted in gold and a Heartsteel synergy hint](docs/screenshots/mayhem-ranks.png)
 
