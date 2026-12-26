@@ -73,6 +73,7 @@ test("offer accents compare ranked peers, tiers compare the full field, ties sha
   ]);
   const html = renderOffers(["card0", "<img>", "card10"], state);
   assert.match(html, /&lt;img&gt;/);
+  assert.equal(html.match(/ARAMMayhem\.com <strong>Offline/g).length, 3);
   assert.doesNotMatch(html, /<img>|win rate|\d+% picks/i);
 });
 test("synergy follows the active player's build and only confirmed choices", () => {
@@ -112,10 +113,10 @@ test("public popularity stays distinct from local tiers even for sparse picks", 
     catalog: {},
     publicPicks: publicData,
   });
-  assert.match(html, /Pick rank <strong>#1/);
+  assert.match(html, /ARAMMayhem\.com <strong>#1/);
   assert.match(html, /Patch 26.24/);
   assert.equal(html.match(/Unranked/g).length, 3);
-  assert.equal(html.match(/Pick rank <strong>—/g).length, 2);
+  assert.equal(html.match(/ARAMMayhem\.com <strong>N\/A/g).length, 2);
   assert.throws(() => parsePicks({ schemaVersion: 1, meta: { patch: "<script>" }, rows: [] }));
 });
 test("public feed caches for a day and expires offline after two weeks", async (t) => {

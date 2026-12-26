@@ -14,7 +14,7 @@ Keep Match History open during ARAM Mayhem. When it recognizes three cards, a cl
 
 ![Example Mayhem overlay with Heavy Hitter highlighted in gold and a Heartsteel synergy hint](docs/screenshots/mayhem-ranks.png)
 
-The example above uses sample local ranks. **Pick rank** shows how popular each augment is in [ARAMMayhem.com’s limited sample](https://arammayhem.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The app matches English names to the published ranks. The overlay shows the source patch. Missing ranks appear as a dash. The app downloads the same public file for everyone without sending game details, checks for updates after 24 hours and can use a cached copy for up to 14 days when offline.
+The example above uses sample local ranks. **Pick rank** shows how popular each augment is in [ARAMMayhem.com’s limited sample](https://arammayhem.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The app matches English names to the published ranks. The overlay shows the source patch. The teal ARAMMayhem.com row shows N/A for missing ranks and Offline when no public data is available. The app downloads the same public file for everyone without sending game details, checks for updates after 24 hours and can use a cached copy for up to 14 days when offline.
 
 **Local** measures outcomes separately. Your ranks come from how often players won with each augment across up to 100 recent Mayhem games in your local library. All ten players count. Augments with fewer than 10 picks stay unranked. The letter compares each augment with the full ranked pool. S covers the top 10%, A the next 20%, B the next 30%, and C the rest. These are local trends across champions and patches.
 

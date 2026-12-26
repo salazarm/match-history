@@ -124,7 +124,7 @@ function renderOffers(cards, session) {
   const source = picks ? `Patch ${picks.patch}${picks.stale ? " · Cached" : ""}` : "Offline";
   const popularity = (name) => {
     const rank = picks?.ranks.get(key(name));
-    return rank ? `#${rank}` : "—";
+    return rank ? `#${rank}` : picks ? "N/A" : "Offline";
   };
   const hasHint = offers.some((offer) => offer.hint);
   const columns = offers
@@ -133,7 +133,7 @@ function renderOffers(cards, session) {
  <article class="p${place}">
  <header>${icon(name, session)}<b>${escapeHtml(name)}</b></header>
  <div><span>Local</span>${tier ? `<em>${tier}</em><strong>#${rank}</strong>` : "Unranked"}<span>· ${games} ${games === 1 ? "pick" : "picks"}</span></div>
- <div class="popular">Pick rank <strong>${popularity(name)}</strong></div>
+ <div class="popular">ARAMMayhem.com <strong>${popularity(name)}</strong></div>
  ${hint ? `<small>✦ ${escapeHtml(hint)}</small>` : hasHint ? "<small>&nbsp;</small>" : ""}
  </article>`,
     )
@@ -150,8 +150,8 @@ function renderOffers(cards, session) {
  b{font:600 16px/1.1 Georgia,serif;overflow-wrap:anywhere}
  strong{font-size:17px;color:var(--accent)}em{color:#06131d;background:var(--accent);font:bold 15px/20px Georgia;width:21px;border-radius:3px}
  span,footer{color:#b4bfc1;font-size:12px}small{color:#71dbce;font-size:13px}footer{line-height:18px}
- .popular,.popular strong{color:#c8dbe9;font-size:13px}
- @media(max-width:700px){b{font-size:14px}header{flex-direction:column;gap:3px}footer{font-size:10px}div{gap:4px;font-size:12px}span{font-size:11px}}
- </style><main>${columns}</main><footer>Local · Last 100 games · 10+ picks &nbsp; | &nbsp; Pick rank · ARAMMayhem.com · ${source}</footer>`;
+ .popular{color:#91dcd6;font-weight:600}.popular strong{color:#91dcd6;font-size:17px}
+ @media(max-width:700px){b{font-size:14px}header{flex-direction:column;gap:3px}footer{font-size:10px}div{gap:4px;font-size:12px}.popular{font-size:11px}.popular strong{font-size:14px}span{font-size:11px}}
+ </style><main>${columns}</main><footer>Local performance · 10+ picks in 100 games &nbsp; | &nbsp; ARAMMayhem.com pick rank · ${source}</footer>`;
 }
 module.exports = { renderOffers, readBuild, describe, buildContext };
