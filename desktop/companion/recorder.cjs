@@ -15,7 +15,11 @@ function show(panel, session, cards) {
   panel
     .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html))
     .then(() => {
-      if (!panel.isDestroyed() && session.cards === cards && session.visible) panel.showInactive();
+      if (panel.isDestroyed() || session.cards !== cards || !session.visible) return;
+      panel.showInactive();
+      // On Windows, showing a non-focusable window can clear its initial topmost flag.
+      panel.setAlwaysOnTop(true, "screen-saver");
+      panel.moveTop();
     })
     .catch(() => {});
 }
@@ -72,7 +76,6 @@ function startCompanion(root, packages) {
       panel = new BrowserWindow({
         show: false,
         frame: false,
-        alwaysOnTop: true,
         focusable: false,
         skipTaskbar: true,
         webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
