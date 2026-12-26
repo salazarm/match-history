@@ -8,6 +8,7 @@ import {
   getCatalog,
   getHistory,
   getMatch,
+  requestAnalysis,
   requestPositions,
   streamEvents,
 } from "../api/client";
@@ -229,6 +230,10 @@ describe("React application lifecycle", () => {
     const actions = screen.getByRole("tab", { name: "ACTIONS" });
     fireEvent.click(actions);
     const panel = screen.getByRole("tabpanel", { name: "ACTIONS" });
+    vi.mocked(requestAnalysis).mockReturnValue(Effect.succeed({}));
+    fireEvent.click(screen.getByRole("button", { name: "Download & analyze" }));
+    await screen.findByText("Queued for analysis");
+    expect(screen.getByRole("button", { name: /Processing/ }).hasAttribute("disabled")).toBe(true);
     act(() =>
       useUiStore
         .getState()

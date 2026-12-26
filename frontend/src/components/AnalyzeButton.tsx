@@ -18,7 +18,12 @@ export function AnalyzeButton({ matchId }: { matchId: string }) {
         setPending(true);
         Effect.runFork(
           queueAnalysis(matchId).pipe(
-            Effect.tap(() => Effect.sync(() => notify("Download and analysis queued"))),
+            Effect.tap((queued) =>
+              Effect.sync(() => {
+                const state = useUiStore.getState();
+                if (state.progress[matchId] === progress) state.setProgress(matchId, queued);
+              }),
+            ),
             Effect.catch((error) => Effect.sync(() => notify(error.message))),
             Effect.ensuring(Effect.sync(() => setPending(false))),
           ),
