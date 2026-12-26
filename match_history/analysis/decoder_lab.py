@@ -46,9 +46,10 @@ def artifact(doc, pairs):
     damage = doc.get("damage", {})
     own = summary.get("selfParticipantId")
     effects = defaultdict(float)
-    for hit in damage.get("events", []):
-        if hit.get("source") == own and hit.get("relation") == "enemy" and hit.get("effectHash"):
-            effects[str(hit["effectHash"])] += hit["amount"]
+    incomplete = own in damage.get("validation", {}).get("partialParticipants", [])
+    for hit in () if incomplete else damage.get("events", []):
+        if hit.get("source") == own and hit.get("relation") == "enemy":
+            effects[str(hit.get("effectHash") or "unclassified")] += hit["amount"]
     counters = {
         str(item["itemId"]): [
             metric.get("value")
@@ -291,6 +292,8 @@ def regression(game, q):
             return "Matches a recorded item counter"
         if answer > 0:
             candidates = [k for k, value in game.get("effects", {}).items() if value == answer]
+            if "unclassified" in candidates:
+                return "Matches the unclassified damage total. Item source unverified."
             if candidates:
                 return f"Same total as {len(candidates)} damage effect(s). Attribution unverified."
         return "Waiting for a matching damage counter"
@@ -332,7 +335,7 @@ def item_matches(games, answers):
             key
             for game, answer in rows
             for key, total in game["effects"].items()
-            if total == answer
+            if key != "unclassified" and total == answer
         }
         for signal in signals:
             matches = {

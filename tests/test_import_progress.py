@@ -33,6 +33,20 @@ class ProgressTests(unittest.TestCase):
         with patch("match_history.storage.import_requests.time.time", return_value=now):
             return self.requests.report(self.index, self.acquirer)["matches"]["NA1_1"]
 
+    def test_automatic_progress_does_not_become_a_manual_request(self):
+        self.row["matchId"] = "NA1_2"
+        self.requests.track_automatic(["NA1_2"])
+        self.acquirer.state["active"] = {"matchId": "NA1_2", "downloadProgress": 42}
+        progress = self.requests.report(self.index, self.acquirer)["matches"]["NA1_2"]
+        self.assertEqual(progress["downloadProgress"], 42)
+        self.assertEqual(self.requests.ids(), {"NA1_1"})
+        self.requests.mark_errors([{"matchId": "NA1_2", "reason": "validation failed"}])
+        self.assertEqual(
+            self.requests.report(self.index, self.acquirer)["matches"]["NA1_2"]["status"], "failed"
+        )
+        self.requests.enqueue("NA1_2")
+        self.assertIn("NA1_2", self.requests.ids())
+
     def test_measured_download_progress_gives_remaining_and_wait_does_not(self):
         self.acquirer.state["active"] = {
             "matchId": "NA1_1",

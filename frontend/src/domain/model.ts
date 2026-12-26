@@ -29,6 +29,7 @@ export const PlayerSchema = z.object({
   isSelf: z.boolean().default(false),
   expected: finite,
   decoded: finite,
+  incompleteDamage: z.boolean().optional(),
   color: z.string().optional(),
 });
 export const EliminationSchema = z.object({

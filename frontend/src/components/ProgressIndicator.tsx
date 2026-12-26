@@ -19,11 +19,31 @@ export const ProgressIndicator = memo(function ProgressIndicator({
   const active =
     !!progress && ["queued", "downloading", "analyzing", "waiting"].includes(progress.status);
   useEffect(() => {
-    if (!active) return;
+    if (!active || compact) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [active]);
-  if (!compact && progress && ["failed", "unavailable"].includes(progress.status))
+  }, [active, compact]);
+  if (
+    compact &&
+    progress &&
+    (active || progress.status === "failed" || progress.status === "unavailable")
+  ) {
+    const percent = progress.status === "downloading" ? progress.downloadProgress : null;
+    const message =
+      progress.status === "failed" && progress.message.includes("does not reconcile")
+        ? "Replay saved · Damage totals differ"
+        : progress.message;
+    return (
+      <div role="status" className="history-analysis-status">
+        <span>
+          {message}
+          {percent != null ? ` ${Math.round(percent)}%` : ""}
+        </span>
+        {percent != null && <progress max={100} value={percent} aria-label="Replay download" />}
+      </div>
+    );
+  }
+  if (progress && ["failed", "unavailable"].includes(progress.status))
     return (
       <div className="inline-error" role="status">
         {progress.message}
@@ -36,11 +56,7 @@ export const ProgressIndicator = memo(function ProgressIndicator({
   const stage = ["queued", "downloading", "analyzing"].indexOf(progress.status);
   const remaining = progress.estimatedRemainingSeconds;
   return (
-    <div
-      className={`analysis-progress ${compact ? "analysis-progress-compact" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
+    <div className="analysis-progress" role="status" aria-live="polite">
       <span className="analysis-stage">
         {progress.message}
         {progress.status === "downloading" && typeof progress.downloadProgress === "number"

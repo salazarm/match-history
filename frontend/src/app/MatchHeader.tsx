@@ -21,13 +21,16 @@ export function MatchHeader() {
   });
   const data = query.data;
   const summoner = useQuery(summonerQuery).data?.name;
+  const incomplete = data?.players.find((p) => p.incompleteDamage);
   const analysisNotice =
     data &&
-    (!data.analysisReady
-      ? "Summary only · Analysis not ready"
-      : !data.events.length && !data.damageSamples.length
-        ? "No damage observations"
-        : null);
+    (incomplete
+      ? `${incomplete.champion} · ${incomplete.expected - Math.trunc(incomplete.decoded)} damage missing from replay hits`
+      : !data.analysisReady
+        ? "Summary only · Analysis not ready"
+        : !data.events.length && !data.damageSamples.length
+          ? "No damage observations"
+          : null);
   const mode = data ? modeLabel(data.queueId, data.mapId) : null;
   const map = data?.mapId === 12 ? "Howling Abyss" : data?.mapId === 11 ? "Summoner’s Rift" : null;
   return (

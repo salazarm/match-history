@@ -50,6 +50,7 @@ def acquire_new(index, client, acquirer, requests):
     if requests and acquirer:
         from datetime import datetime
 
+        requests.track_automatic(m["matchId"] for m in candidates)
         for identity in requests.ids():
             prior = acquirer.state["matches"].get(identity, {})
             if (
@@ -81,7 +82,12 @@ def refresh(library, client=None, backend=None, acquirer=None, requests=None, *,
         if backend_report.get("imported"):
             report = library.refresh(match_ids=allowed)
         detailed = import_current_damage(
-            limit=8, verbose=False, match_ids=allowed, workers=2, replay_dirs=library.replay_dirs
+            limit=8,
+            verbose=False,
+            match_ids=allowed,
+            workers=2,
+            replay_dirs=library.replay_dirs,
+            requested_at=requests.requested_at if requests else None,
         )
         if requests:
             requests.mark_errors(detailed.get("unverified", []))

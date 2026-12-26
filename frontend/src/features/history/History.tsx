@@ -43,6 +43,30 @@ export function filterHistory(rows: HistoryRow[], filters: HistoryFilters) {
     );
   });
 }
+function HistoryAnalysis({ row }: { row: HistoryRow }) {
+  const progress = useUiStore((state) => state.progress[row.matchId]);
+  if (row.damageInstancesReady || progress?.status === "ready")
+    return <small>Analysis ready</small>;
+  if (
+    progress &&
+    ["queued", "waiting", "downloading", "analyzing", "unavailable", "failed"].includes(
+      progress.status,
+    )
+  ) {
+    return (
+      <>
+        <ProgressIndicator matchId={row.matchId} compact />
+        {progress.status === "failed" && <AnalyzeButton matchId={row.matchId} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <AnalyzeButton matchId={row.matchId} />
+      <small>{row.graphReady ? "Timeline available" : "Summary available"}</small>
+    </>
+  );
+}
 export const IndividualRow = memo(function IndividualRow({
   row,
   onWarm,
@@ -125,15 +149,7 @@ export const IndividualRow = memo(function IndividualRow({
         >
           Match details
         </Link>
-        {!row.damageInstancesReady && <AnalyzeButton matchId={row.matchId} />}
-        <small>
-          {row.damageInstancesReady
-            ? "Analysis ready"
-            : row.graphReady
-              ? "Timeline available"
-              : "Summary available"}
-        </small>
-        <ProgressIndicator matchId={row.matchId} compact />
+        <HistoryAnalysis row={row} />
       </div>
     </article>
   );

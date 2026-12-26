@@ -266,3 +266,19 @@
     flex-wrap: wrap;
   }
 }
+
+.history-analysis-status {
+  min-width: 0;
+  max-width: 220px;
+  display: grid;
+  gap: 6px;
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.history-analysis-status progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--gold);
+}

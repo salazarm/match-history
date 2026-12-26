@@ -36,10 +36,29 @@ class ImportRequests:
 
     def ids(self):
         with self.lock:
-            return set(self.matches)
+            return {key for key, row in self.matches.items() if not row.get("automatic")}
+
+    def track_automatic(self, identities):
+        # Observe the sync queue without giving it manual priority or resetting retry times.
+        with self.lock:
+            added = []
+            for identity in identities:
+                if identity not in self.matches:
+                    self.matches[identity] = {"requestedAt": time.time(), "automatic": True}
+                    added.append(identity)
+            if added:
+                self._save()
+        self._notify(added)
 
     def enqueue(self, match_id):
         with self.lock:
+            previous = self.matches.get(match_id)
+            if (
+                previous
+                and previous.get("stage") in ("queued", "analyzing", "downloading")
+                and not previous.get("error")
+            ):
+                return
             self.matches[match_id] = {"requestedAt": time.time()}
             self._timed_stages.pop(match_id, None)
             self._save()
@@ -61,7 +80,8 @@ class ImportRequests:
 
     def requested_at(self, identity):
         with self.lock:
-            return self.matches.get(identity, {}).get("requestedAt", 0)
+            record = self.matches.get(identity, {})
+            return 0 if record.get("automatic") else record.get("requestedAt", 0)
 
     def _published_ready(self, identity):
         path = self.path.parent / "matches" / (identity + ".json")

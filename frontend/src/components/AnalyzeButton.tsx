@@ -30,7 +30,11 @@ export function AnalyzeButton({ matchId }: { matchId: string }) {
         );
       }}
     >
-      {busy ? "Processing…" : "Download & analyze"}
+      {busy
+        ? "Processing…"
+        : progress?.status === "failed"
+          ? "Retry analysis"
+          : "Download & analyze"}
     </button>
   );
 }

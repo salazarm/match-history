@@ -97,6 +97,8 @@ def match_data(document, root=None):
             "assists": p.get("assists"),
             "expected": p["championDamage"],
             "decoded": sums[p["id"]],
+            "incompleteDamage": p["id"]
+            in document["damage"]["validation"].get("partialParticipants", []),
         }
         for p in summary["participants"]
     ]
@@ -233,7 +235,9 @@ def match_data(document, root=None):
     data["revision"] = match_revision(document["matchId"], root)
     if casts is not None:
         data["casts"] = casts
-    elif document["damage"].get("validation", {}).get("status") == "passed":
+    elif document["damage"].get("validation", {}).get("status") == "passed" or document["damage"][
+        "validation"
+    ].get("partialParticipants"):
         if verified_casts := document.get("analysis", {}).get("verifiedCasts"):
             data["casts"] = verified_casts
     stats_path = root / "cache/stats" / (document["matchId"] + ".json")

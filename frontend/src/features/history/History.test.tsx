@@ -197,3 +197,29 @@ it("keeps analysis available for a graph without individual hits", () => {
   expect(screen.getByText("Timeline available")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Download & analyze" })).toBeTruthy();
 });
+
+it("shows one automatic download status, then a retry for a failed analysis", () => {
+  const row = fixture.matches[2];
+  if (!row) throw Error("Missing fixture");
+  useUiStore.getState().setProgress(row.matchId, {
+    status: "downloading",
+    message: "Downloading replay",
+    downloadProgress: 42,
+  });
+  render(
+    <MemoryRouter>
+      <IndividualRow row={row} onWarm={vi.fn()} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("Downloading replay 42%")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByText("Timeline available")).toBeNull();
+  act(() =>
+    useUiStore.getState().setProgress(row.matchId, {
+      status: "failed",
+      message: "Analysis failed: Current damage attribution does not reconcile",
+    }),
+  );
+  expect(screen.getByText(/Replay saved/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Retry analysis" })).toBeTruthy();
+});

@@ -382,7 +382,26 @@ def _publish_damage(
 ):
     validation = validate_damage_events(document, events)
     if validation["status"] != "passed":
-        raise ValueError("Current damage attribution does not reconcile")
+        # A small shortfall isolated to one participant should not hide the other lanes.
+        # Keep validation failed so analyses requiring exact damage still abstain.
+        gaps = {
+            p["participantId"]: p["recorded"] - int(p["decoded"])
+            for p in validation["participants"]
+            if not p["matches"]
+        }
+        if (
+            profile_build not in packet1268_16_24.BUILDS
+            or len(gaps) != 1
+            or len(validation["participants"]) < 2
+            or any(
+                not 0 < gaps[p["participantId"]] < p["recorded"] * 0.01
+                for p in validation["participants"]
+                if not p["matches"]
+            )
+            or any(s["participantId"] not in gaps for s in validation["snapshotMismatches"])
+        ):
+            raise ValueError("Current damage attribution does not reconcile")
+        validation["partialParticipants"] = list(gaps)
     prior_eliminations = document.get("eliminations", {})
     if eliminations is not None and not (
         prior_eliminations.get("status") == "available"
@@ -391,7 +410,7 @@ def _publish_damage(
         document["eliminations"] = eliminations
     samples = document["damage"].get("samples", [])
     document["damage"] = {
-        "status": "available",
+        "status": "partial" if validation.get("partialParticipants") else "available",
         "representation": "events",
         "counterPrecision": "float32",
         "events": events,

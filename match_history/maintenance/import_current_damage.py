@@ -7,10 +7,12 @@ from compression import zstd
 
 from match_history.league.client_history import HERE
 from match_history.replay.damage_current import SUPPORTED_BUILDS, decode_damage, decoder_revision
-from match_history.storage.library import _atomic_json, publish_match
+from match_history.storage.library import _atomic_json, _read_json, publish_match
 
 
-def run(*, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None):
+def run(
+    *, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None, requested_at=None
+):
     index = json.loads((HERE / "cache/index.json").read_text(encoding="utf-8"))
     folders = (
         list(replay_dirs)
@@ -22,6 +24,10 @@ def run(*, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None
     )
     report = {"imported": [], "alreadyDetailed": [], "unverified": [], "missing": []}
     jobs = []
+    prior = _read_json(HERE / "cache/current-damage-backfill.json", {})
+    parked = {row["matchId"]: row for row in prior.get("unverified", []) if "inputs" in row}
+    inputs = {}
+    revisions = {}
     for match in sorted(
         index["matches"], key=lambda row: row["summary"].get("playedAt") or "", reverse=True
     ):
@@ -32,9 +38,10 @@ def run(*, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None
         identity = match["matchId"]
         cache = HERE / match["documentHref"]
         document = json.loads(cache.read_text(encoding="utf-8"))
-        if document["source"].get("damageDecoder", {}).get("revision") == decoder_revision(
-            match["build"]
-        ):
+        build = match["build"]
+        if build not in revisions:
+            revisions[build] = decoder_revision(build)
+        if document["source"].get("damageDecoder", {}).get("revision") == revisions[build]:
             report["alreadyDetailed"].append(identity)
             continue
         path = next(
@@ -48,8 +55,19 @@ def run(*, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None
         if path is None:
             report["missing"].append(identity)
             continue
+        # Rechecking a known mismatch must not consume the worker budget every pass.
+        inputs[identity] = [
+            revisions[build],
+            cache.stat().st_mtime_ns,
+            path.stat().st_mtime_ns,
+            path.stat().st_size,
+            requested_at(identity) if requested_at else 0,
+        ]
+        if parked.get(identity, {}).get("inputs") == inputs[identity]:
+            report["unverified"].append(parked[identity])
+            continue
         if limit is not None and len(jobs) >= limit:
-            break
+            continue
         jobs.append((identity, cache, path, document))
     from concurrent.futures import ProcessPoolExecutor
     from contextlib import nullcontext
@@ -83,7 +101,10 @@ def run(*, limit=None, verbose=True, match_ids=None, workers=1, replay_dirs=None
                         flush=True,
                     )
             except (ValueError, struct.error, zstd.ZstdError, OSError) as error:
-                report["unverified"].append({"matchId": identity, "reason": str(error)})
+                failure = {"matchId": identity, "reason": str(error)}
+                if isinstance(error, ValueError):
+                    failure["inputs"] = inputs[identity]
+                report["unverified"].append(failure)
             _atomic_json(HERE / "cache/current-damage-backfill.json", report)
     _atomic_json(HERE / "cache/current-damage-backfill.json", report)
     if verbose:
