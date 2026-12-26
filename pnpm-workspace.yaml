@@ -2,6 +2,7 @@ packages:
   - frontend
   - desktop
 allowBuilds:
+  "@overwolf/ow-electron": true
   electron: true
   electron-winstaller: false
   esbuild: true

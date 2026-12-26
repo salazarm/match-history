@@ -209,6 +209,27 @@ class PostgameCapture:
     def _tick(self):
         now = time.time()
         phase = self.client.request("/lol-gameflow/v1/gameflow-phase")
+        if phase == "InProgress":
+            session = self.client.request("/lol-gameflow/v1/session")
+            game = session.get("gameData", {})
+            game_id = _integer(game.get("gameId"))
+            if (
+                game_id
+                and (game.get("queue") or {}).get("id") == 2400
+                and not game.get("isCustomGame")
+            ):
+                platform = game.get("platformId") or self.client.request("/lol-chat/v1/me").get(
+                    "platformId"
+                )
+                if re.fullmatch(r"[A-Z0-9]{2,12}", str(platform)):
+                    _atomic_json(
+                        self.root / "state/live-mayhem.json",
+                        {
+                            "matchId": f"{platform}_{game_id}",
+                            "observedAt": now,
+                        },
+                    )
+            return {"status": "idle"}
         pending = self.state.get("pending") or {}
         if phase not in _PHASES and not (
             phase == "Lobby" and pending and now - pending.get("observedAt", 0) < 300

@@ -1593,6 +1593,11 @@ export function AssetIcon({
   const grantsAugments =
     canShowGrants && (grants.length > 0 || [317, 12317, 1237, 1238, 1243].includes(id));
   const player = data.players.find((person) => person.id === participantId);
+  const choice =
+    kind === "augments" && player?.isSelf
+      ? data.augmentChoices?.find((row) => row.picked === id)
+      : undefined;
+  const interactive = grants.length > 0 || Boolean(choice);
   const show = () => {
     window.clearTimeout(closeTimer.current);
     const rect = anchor.current?.getBoundingClientRect();
@@ -1604,7 +1609,7 @@ export function AssetIcon({
     setOpen(true);
   };
   const hide = () => {
-    if (!grants.length) {
+    if (!interactive) {
       setOpen(false);
       return;
     }
@@ -1714,6 +1719,18 @@ export function AssetIcon({
         </p>
       )}
       {acquisition && <p>First observed in replay at {clock(acquisition.firstObservedAt)}</p>}
+      {choice && (
+        <section aria-label="Your augment choice">
+          <strong>Passed</strong>
+          <AugmentList ids={choice.passed} data={data} catalog={catalog} showGrants={false} />
+          {choice.rerolled.length > 0 && (
+            <>
+              <strong>Rerolled</strong>
+              <AugmentList ids={choice.rerolled} data={data} catalog={catalog} showGrants={false} />
+            </>
+          )}
+        </section>
+      )}
       {grantsAugments && (
         <section aria-label="Augments received">
           <strong>Augments received</strong>
@@ -1759,17 +1776,17 @@ export function AssetIcon({
         ref={anchor}
         className={showName ? "mo-augment-option" : iconClass}
         aria-label={replacement ? `${name} (replaced)` : name}
-        aria-describedby={open && !grants.length ? tooltipId : undefined}
-        aria-haspopup={grants.length ? "dialog" : undefined}
-        aria-expanded={grants.length ? open : undefined}
-        aria-controls={open && grants.length ? tooltipId : undefined}
+        aria-describedby={open && !interactive ? tooltipId : undefined}
+        aria-haspopup={interactive ? "dialog" : undefined}
+        aria-expanded={interactive ? open : undefined}
+        aria-controls={open && interactive ? tooltipId : undefined}
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
         onKeyDown={(event) => {
           if (
-            !grants.length ||
+            !interactive ||
             (event.key !== "ArrowDown" && (event.key !== "Tab" || event.shiftKey))
           )
             return;
@@ -1791,7 +1808,7 @@ export function AssetIcon({
       </button>
       {open &&
         createPortal(
-          grants.length ? (
+          interactive ? (
             <div
               ref={tooltip}
               id={tooltipId}

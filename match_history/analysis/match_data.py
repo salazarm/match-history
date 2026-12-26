@@ -24,7 +24,9 @@ HERE = APP_ROOT
 
 def match_revision(match_id, root=None):
     root = pathlib.Path(root) if root is not None else HERE
-    paths = [root / "cache" / folder / (match_id + ".json") for folder in ("matches", "stats")]
+    paths = [
+        root / "cache" / folder / (match_id + ".json") for folder in ("matches", "stats", "offers")
+    ]
     return ":".join(
         f"{p.stat().st_mtime_ns}-{p.stat().st_size}" if p.exists() else "0" for p in paths
     )
@@ -221,6 +223,12 @@ def match_data(document, root=None):
         else [],
         "sampleIntervalSeconds": document["damage"].get("sampleIntervalSeconds", 0),
     }
+    if self_player and summary.get("queueId") == 2400:
+        from match_history.analysis.augment_choices import confirmed_choices
+
+        choices = confirmed_choices(root, document, self_player["id"])
+        if choices:
+            data["augmentChoices"] = choices
     data["revision"] = match_revision(document["matchId"], root)
     if casts is not None:
         data["casts"] = casts

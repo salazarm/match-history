@@ -7,6 +7,9 @@
   },
   "files": [
     "main.cjs",
+    "companion/*.cjs",
+    "!companion/*.test.cjs",
+    "companion/cards.ps1",
     "backend.cjs",
     "runtime.cjs",
     "diagnostics.cjs",

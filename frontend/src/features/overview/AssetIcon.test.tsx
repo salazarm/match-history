@@ -47,6 +47,28 @@ const fixture = () =>
     },
   });
 describe("loadout effect tooltips", () => {
+  it("shows passed and rerolled cards only for your recorded pick", () => {
+    const data = fixture();
+    data.players = data.players.map((p) => ({ ...p, isSelf: true }));
+    data.augmentChoices = [{ picked: 1071, passed: [67, 1375], rerolled: [1041] }];
+    const catalog = CatalogSchema.parse({
+      augments: {
+        "1071": { name: "Scopier Weapons" },
+        "67": { name: "Rabble Rousing" },
+        "1375": { name: "Soul Eater" },
+        "1041": { name: "Goliath" },
+      },
+      items: {},
+      spells: {},
+      runes: {},
+    });
+    render(<AssetIcon kind="augments" id={1071} participantId={1} data={data} catalog={catalog} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Scopier Weapons" }));
+    expect(screen.getByText("Passed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Soul Eater" })).toBeTruthy();
+    expect(screen.getByText("Rerolled")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Goliath" })).toBeTruthy();
+  });
   it.each([
     [null, "Unavailable"],
     [0, "0"],

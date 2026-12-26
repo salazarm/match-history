@@ -105,7 +105,14 @@ class PostgameCaptureTests(unittest.TestCase):
             client.phase = "InProgress"
             capture = PostgameCapture(folder, client)
             self.assertEqual(capture.tick()["status"], "idle")
-            self.assertEqual(client.calls, ["/lol-gameflow/v1/gameflow-phase"])
+            self.assertEqual(
+                client.calls, ["/lol-gameflow/v1/gameflow-phase", "/lol-gameflow/v1/session"]
+            )
+            live = Path(folder) / "state/live-mayhem.json"
+            self.assertFalse(live.exists())
+            client.session["gameData"].update(queue={"id": 2400}, platformId="NA1")
+            capture.tick()
+            self.assertEqual(json.loads(live.read_text())["matchId"], "NA1_42")
             self.assertFalse((Path(folder) / "cache/postgame/NA1_42.json").exists())
 
     def test_waits_for_verified_platform_and_rejects_stale_block(self):

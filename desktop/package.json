@@ -6,11 +6,13 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test backend.test.cjs",
+    "companion": "ow-electron companion",
+    "test": "node --test backend.test.cjs companion/choices.test.cjs",
     "prepare:bundle": "python tools/prepare_bundle.py",
     "dist:win": "electron-builder --config electron-builder.json --win --x64 --publish never"
   },
   "devDependencies": {
+    "@overwolf/ow-electron": "44.11.3",
     "electron": "45.5.0",
     "electron-builder": "26.18.0"
   },

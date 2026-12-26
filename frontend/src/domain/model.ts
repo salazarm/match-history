@@ -746,6 +746,15 @@ export const MatchDataSchema = z.object({
     .default({ events: [], purchases: [] }),
   matchDetails: DetailsSchema.nullable().optional(),
   advancedStats: AdvancedStatsSchema.optional(),
+  augmentChoices: z
+    .array(
+      z.object({
+        picked: z.number().int().positive(),
+        passed: z.array(z.number().int().positive()).length(2),
+        rerolled: z.array(z.number().int().positive()),
+      }),
+    )
+    .optional(),
   augmentTrackers: TrackersSchema.nullable().optional(),
   itemTrackers: ItemTrackersSchema.nullable().optional(),
   nativeAttributes: z

@@ -180,6 +180,11 @@ else {
           });
         await window.loadURL("match-history://app/history.html");
         if (updates) updates.start();
+        if (process.platform === "win32" && !process.argv.includes("--disable-augment-companion")) {
+          const { startCompanion } = require("./companion/recorder.cjs");
+          const stop = startCompanion(root);
+          window.once("closed", stop);
+        }
       } catch (error) {
         record("startup-error", { message: error.message, stack: error.stack });
         if (!closing) dialog.showErrorBox("Match History could not start", error.message);
