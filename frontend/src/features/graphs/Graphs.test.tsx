@@ -48,6 +48,25 @@ beforeEach(() => {
   );
 });
 describe("graph observations", () => {
+  it("connects sampled damage totals and estimates the value under the cursor", () => {
+    const sampled = {
+      ...data,
+      events: [],
+      damageSamples: [
+        { participantId: 1, time: 0, cumulativeDamage: 0 },
+        { participantId: 1, time: 120, cumulativeDamage: 400 },
+      ],
+    };
+    const { container } = render(<Graphs data={sampled} />);
+    expect(container.querySelector(".damage-plot path")?.getAttribute("d")).toContain(
+      "L982.00,24.00",
+    );
+    const slider = screen.getByRole("slider", { name: "Match statistics over time" });
+    fireEvent.keyDown(slider, { key: "Home" });
+    fireEvent.keyDown(slider, { key: "ArrowRight", shiftKey: true });
+    expect(document.querySelector(".readout-player strong")?.textContent).toBe("100");
+    expect(screen.getByText(/Estimated between recorded samples/)).toBeTruthy();
+  });
   it("retains every cumulative event regardless of interval", () => {
     expect(graphCurves(data, "cumulative", 5, "all")).toEqual(
       graphCurves(data, "cumulative", 60, "all"),

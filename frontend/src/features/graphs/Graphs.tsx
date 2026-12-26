@@ -28,7 +28,7 @@ const metrics: [GraphMetric, string][] = [
   ["cs", "CS over time"],
 ];
 const kinds: InstanceKind[] = ["all", "attack", "spell", "unknown"];
-type Curve = { id: number; color: string; points: Point[] };
+type Curve = { interpolate: boolean; id: number; color: string; points: Point[] };
 export function graphCurves(
   data: MatchData,
   metric: GraphMetric,
@@ -62,6 +62,7 @@ export function graphCurves(
     } else points = index.cumulative.get(player.id) ?? [];
     return {
       id: player.id,
+      interpolate: metric === "cumulative" && data.damageSamples.length > 0,
       color: playerColor(player),
       points: [...points].sort((a, b) => a.time - b.time),
     };
@@ -71,16 +72,33 @@ function plotX(time: number, range: TimeRange): number {
   return 58 + ((time - range.from) / Math.max(0.001, range.until - range.from)) * 924;
 }
 
-function plotPath(points: Point[], range: TimeRange, max: number): string {
+function curveValue(curve: Curve, time: number): number {
+  const { points, interpolate } = curve;
+  if (interpolate) {
+    const next = points.findIndex((point) => point.time > time);
+    const left = points[next - 1],
+      right = points[next];
+    if (left && right)
+      return (
+        left.value + (right.value - left.value) * ((time - left.time) / (right.time - left.time))
+      );
+  }
+  return at(points, time);
+}
+
+function plotPath(curve: Curve, range: TimeRange, max: number): string {
+  const { points, interpolate } = curve;
   const first = points[0];
   if (!first || first.time > range.until) return "";
   const x = (time: number) => plotX(time, range);
   const y = (value: number) => 480 - (value / max) * 456;
-  let path = `M${x(Math.max(range.from, first.time))},${y(at(points, range.from))}`;
+  let path = `M${x(Math.max(range.from, first.time))},${y(curveValue(curve, Math.max(range.from, first.time)))}`;
   for (const point of points)
     if (point.time >= range.from && point.time <= range.until)
-      path += `H${x(point.time).toFixed(2)}V${y(point.value).toFixed(2)}`;
-  return `${path}H982`;
+      path += interpolate
+        ? `L${x(point.time).toFixed(2)},${y(point.value).toFixed(2)}`
+        : `H${x(point.time).toFixed(2)}V${y(point.value).toFixed(2)}`;
+  return interpolate ? `${path}L982,${y(curveValue(curve, range.until))}` : `${path}H982`;
 }
 const Plot = memo(function Plot({
   curves,
@@ -116,7 +134,7 @@ const Plot = memo(function Plot({
   const maximum = useMemo(() => {
     let high = 1;
     for (const curve of visible) {
-      high = Math.max(high, at(curve.points, range.from), at(curve.points, range.until));
+      high = Math.max(high, curveValue(curve, range.from), curveValue(curve, range.until));
       for (const p of curve.points)
         if (p.time >= range.from && p.time <= range.until) high = Math.max(high, p.value);
     }
@@ -128,7 +146,7 @@ const Plot = memo(function Plot({
       visible.map((curve) => ({
         id: curve.id,
         color: curve.color,
-        path: plotPath(curve.points, range, maximum),
+        path: plotPath(curve, range, maximum),
       })),
     [visible, range, maximum],
   );
@@ -273,9 +291,9 @@ const Plot = memo(function Plot({
     </div>
   );
 });
-function observedValue(points: Point[] | undefined, time: number): number | null {
-  const first = points?.[0];
-  return first && time >= first.time ? at(points, time) : null;
+function observedValue(curve: Curve | undefined, time: number): number | null {
+  const first = curve?.points[0];
+  return curve && first && time >= first.time ? curveValue(curve, time) : null;
 }
 const Readout = memo(function Readout({
   data,
@@ -300,7 +318,10 @@ const Readout = memo(function Readout({
     .filter((player) => enabled.includes(player.id))
     .map((player) => ({
       player,
-      value: observedValue(curves.find((curve) => curve.id === player.id)?.points, time),
+      value: observedValue(
+        curves.find((curve) => curve.id === player.id),
+        time,
+      ),
     }))
     .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity));
   const targetIndex = useMemo<IntervalTargetIndex>(
@@ -548,8 +569,8 @@ export function Graphs({ data }: { data: MatchData }) {
         />
         <p className="graph-caption">
           {metrics.find(([id]) => id === metric)?.[1]} · Match time
-          {metric === "cumulative" && data.sampleIntervalSeconds
-            ? ` · Recorded every ${data.sampleIntervalSeconds}s`
+          {metric === "cumulative" && data.damageSamples.length > 0
+            ? " \u00b7 Estimated between recorded samples"
             : ""}
         </p>
         {showEliminations && (
