@@ -349,7 +349,10 @@ class Handler(SimpleHTTPRequestHandler):
         index = _read_json(HERE / "cache/index.json", {"matches": []})
         if not any(m["matchId"] == route[1] for m in index["matches"]):
             return self.send_json(404, {"error": "Match is not in the library"})
-        self.server.imports.enqueue(route[1])
+        try:
+            self.server.imports.enqueue(route[1])
+        except OSError:
+            return self.send_json(503, {"error": "Could not save the import request."})
         self.send_json(202, {"matchId": route[1], "status": "queued"})
 
     def do_GET(self):
@@ -493,7 +496,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, {"name": self.server.client.state.get("summonerName")})
         if self.path == "/api/import-status":
             index = _read_json(HERE / "cache/index.json", {"matches": []})
-            result = self.server.imports.report(index, self.server.acquirer)
+            try:
+                result = self.server.imports.report(index, self.server.acquirer)
+            except OSError:
+                return self.send_json(503, {"error": "Could not save import progress."})
             result["syncSince"] = self.server.client.state.get("syncSince")
             result["lastSync"] = self.server.client.state.get("lastSync")
             return self.send_json(200, result)

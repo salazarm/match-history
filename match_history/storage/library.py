@@ -43,11 +43,11 @@ def _write_json(path, value):
     except OSError:
         pass
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".part")
-    with temporary.open("w", encoding="utf-8") as stream:
-        stream.write(payload)
-        stream.flush()
-        os.fsync(stream.fileno())
     try:
+        with temporary.open("w", encoding="utf-8") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
         for attempt in range(6):
             try:
                 temporary.replace(path)
