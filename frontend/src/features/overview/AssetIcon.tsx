@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { number } from "../../domain/format";
 import type { Catalog, MatchData } from "../../domain/model";
@@ -1512,6 +1512,72 @@ export function assetStatistics(
   }
   return statistics;
 }
+const tabs = ["Stats", "Passed and rerolled"] as const;
+
+function AugmentTabs({
+  heading,
+  effects,
+  choices,
+}: {
+  heading: ReactNode;
+  effects: ReactNode;
+  choices: ReactNode;
+}) {
+  const [selected, setSelected] = useState(0);
+  const base = useId();
+  return (
+    <>
+      <div className="mo-choice-header">
+        {heading}
+        <div className="mo-choice-tabs" role="tablist" aria-label="Augment details">
+          {tabs.map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              title={label}
+              aria-label={label}
+              aria-selected={selected === index}
+              tabIndex={selected === index ? 0 : -1}
+              id={base + index}
+              aria-controls={`${base}-panel`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setSelected(index)}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+                setSelected(next);
+                event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                fill="none"
+              >
+                {index === 0 ? (
+                  <path d="M3 20h18M6 17V9h2v8M11 17V4h2v13M16 17v-6h2v6" />
+                ) : (
+                  <path d="M3 5h3c4 0 8 14 12 14h3m-4-4 4 4-4 4M3 19h3c2 0 3-2 4-4m4-6c1-2 2-4 4-4h3m-4-4 4 4-4 4" />
+                )}
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={base + selected}>
+        {selected === 0 ? effects : choices}
+      </div>
+    </>
+  );
+}
+
 export function AssetIcon({
   kind,
   id,
@@ -1628,8 +1694,11 @@ export function AssetIcon({
     const anchorBounds = anchor.current?.getBoundingClientRect(),
       tooltipBounds = tooltip.current?.getBoundingClientRect();
     if (!anchorBounds || !tooltipBounds) return;
+    const panelHeight = choice
+      ? Math.min(window.innerHeight - 24, Math.max(tooltipBounds.height, 310))
+      : tooltipBounds.height;
     const preferredTop =
-      anchorBounds.bottom + tooltipBounds.height + 8 <= window.innerHeight
+      anchorBounds.bottom + panelHeight + 20 <= window.innerHeight
         ? anchorBounds.bottom + 8
         : anchorBounds.top - tooltipBounds.height - 8;
     const panel = anchor.current?.closest(".mo-interactive-asset-panel")?.getBoundingClientRect();
@@ -1651,7 +1720,7 @@ export function AssetIcon({
         ),
       ),
     });
-  }, [open]);
+  }, [open, choice]);
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
@@ -1692,19 +1761,27 @@ export function AssetIcon({
       )}
     </>
   );
-  const panelContent = (
-    <>
-      <div className="mo-tooltip-heading">
-        {icon && !failed && <img src={icon} alt="" />}
-        <div>
-          <strong>{name}</strong>
-          {replacement && (
-            <div className="mo-tooltip-replaced">
-              Replaced by {replacementName} at {clock(replacement.time)}
-            </div>
-          )}
-        </div>
+  const heading = (
+    <div className="mo-tooltip-heading">
+      {icon && !failed && <img src={icon} alt="" />}
+      <div>
+        <strong>{name}</strong>
+        {replacement && (
+          <div className="mo-tooltip-replaced">
+            Replaced by {replacementName} at {clock(replacement.time)}
+          </div>
+        )}
       </div>
+    </div>
+  );
+  const trackerStatus =
+    choice && !statistics.length
+      ? data.augmentTrackers?.players
+          .find((row) => row.participantId === participantId)
+          ?.augments.find((row) => row.augmentId === id)?.status
+      : undefined;
+  const effects = (
+    <>
       {entry?.description && <p>{entry.description}</p>}
       {sticker && (
         <p>
@@ -1723,18 +1800,6 @@ export function AssetIcon({
         </p>
       )}
       {acquisition && <p>First observed in replay at {clock(acquisition.firstObservedAt)}</p>}
-      {choice && (
-        <section aria-label="Your augment choice">
-          <strong>Passed</strong>
-          <AugmentList ids={choice.passed} data={data} catalog={catalog} showGrants={false} />
-          {choice.rerolled.length > 0 && (
-            <>
-              <strong>Rerolled</strong>
-              <AugmentList ids={choice.rerolled} data={data} catalog={catalog} showGrants={false} />
-            </>
-          )}
-        </section>
-      )}
       {grantsAugments && (
         <section aria-label="Augments received">
           <strong>Augments received</strong>
@@ -1770,6 +1835,15 @@ export function AssetIcon({
           )}
         </section>
       )}
+      {choice && !statistics.length && !grantsAugments && !sticker && !acquisition && (
+        <section aria-label="Stats availability">
+          <small>
+            {trackerStatus === "unsupported"
+              ? "Recorded counters are unavailable for this replay version."
+              : "No impact stats recorded for this augment."}
+          </small>
+        </section>
+      )}
       {statistics.length > 0 && (
         <section aria-label="Recorded effects">
           {player && (
@@ -1788,6 +1862,29 @@ export function AssetIcon({
           ))}
         </section>
       )}
+    </>
+  );
+  const panelContent = choice ? (
+    <AugmentTabs
+      heading={heading}
+      effects={effects}
+      choices={
+        <section aria-label="Your augment choice">
+          <strong>Passed</strong>
+          <AugmentList ids={choice.passed} data={data} catalog={catalog} showGrants={false} />
+          {choice.rerolled.length > 0 && (
+            <>
+              <strong>Rerolled</strong>
+              <AugmentList ids={choice.rerolled} data={data} catalog={catalog} showGrants={false} />
+            </>
+          )}
+        </section>
+      }
+    />
+  ) : (
+    <>
+      {heading}
+      {effects}
     </>
   );
   return (
@@ -1811,7 +1908,9 @@ export function AssetIcon({
             (event.key !== "ArrowDown" && (event.key !== "Tab" || event.shiftKey))
           )
             return;
-          const first = tooltip.current?.querySelector("button");
+          const first = tooltip.current?.querySelector<HTMLButtonElement>(
+            'button:not([tabindex="-1"])',
+          );
           if (!first) return;
           event.preventDefault();
           first.focus();
@@ -1841,7 +1940,11 @@ export function AssetIcon({
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) hide();
               }}
-              style={position}
+              style={
+                choice
+                  ? { ...position, maxHeight: `calc(100vh - ${position.top + 12}px)` }
+                  : position
+              }
             >
               {panelContent}
             </div>

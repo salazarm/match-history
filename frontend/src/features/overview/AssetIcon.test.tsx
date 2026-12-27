@@ -48,7 +48,24 @@ const fixture = () =>
   });
 describe("loadout effect tooltips", () => {
   it("shows passed and rerolled cards only for your recorded pick", () => {
-    const data = fixture();
+    const data = MatchDataSchema.parse({
+      ...fixture(),
+      augmentTrackers: {
+        status: "available",
+        players: [
+          {
+            participantId: 1,
+            augments: [
+              {
+                augmentId: 1071,
+                status: "available",
+                metrics: [{ label: "Healing", value: 327, unit: "healing" }],
+              },
+            ],
+          },
+        ],
+      },
+    });
     data.players = data.players.map((p) => ({ ...p, isSelf: true }));
     data.augmentChoices = [{ picked: 1071, passed: [67, 1375], rerolled: [1041] }];
     const catalog = CatalogSchema.parse({
@@ -64,10 +81,23 @@ describe("loadout effect tooltips", () => {
     });
     render(<AssetIcon kind="augments" id={1071} participantId={1} data={data} catalog={catalog} />);
     fireEvent.mouseEnter(screen.getByRole("button", { name: "Scopier Weapons" }));
+    expect(screen.getByRole("tab", { name: "Stats", selected: true })).toBeTruthy();
+    expect(screen.getByText("327")).toBeTruthy();
+    expect(screen.queryByText("Passed")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Passed and rerolled" }));
+    expect(screen.queryByText("327")).toBeNull();
     expect(screen.getByText("Passed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Soul Eater" })).toBeTruthy();
     expect(screen.getByText("Rerolled")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Goliath" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Passed and rerolled" }), {
+      key: "ArrowLeft",
+    });
+    expect(screen.getByText("327")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Passed and rerolled" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Scopier Weapons" }));
+    expect(screen.getByRole("tab", { name: "Stats", selected: true })).toBeTruthy();
   });
   it.each([
     [null, "Unavailable"],
