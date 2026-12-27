@@ -7,6 +7,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from match_history.replay.packets import tracker_records_16_24 as current
 from match_history.runtime_paths import APP_ROOT
 
 PROFILE_PATH = APP_ROOT / "assets/replay-quests-16.23.json"
@@ -103,18 +104,21 @@ def observe_quests(packets, *, build, additive_quests=(), history_quests=()):
     snapshots = defaultdict(list)
     deltas = defaultdict(list)
     failures = []
-    if build not in PROFILE["builds"]:
+    modern = build in current.BUILDS
+    if not modern and build not in PROFILE["builds"]:
         return {}, {"status": "unsupported", "revision": REVISION}
     for time, order, kind, packet_id, payload in packets:
         try:
             if not math.isfinite(time) or time < 0:
                 raise ValueError("Invalid quest observation time")
-            if packet_id == 304 and kind == 1:
+            if not modern and packet_id == 304 and kind == 1:
                 record = decode_delta(payload)
                 deltas[(record["owner"], record["questId"])].append((time, order, record["delta"]))
-            elif packet_id == 1175:
+            elif (modern and packet_id == 26 and kind == 2) or (not modern and packet_id == 1175):
                 unique = {}
-                for group in decode_snapshot(payload):
+                for group in (
+                    current.quest_snapshot(payload) if modern else decode_snapshot(payload)
+                ):
                     for record in group["quests"]:
                         key = (group["owner"], record["questId"])
                         if key in unique and unique[key] != record:
@@ -183,7 +187,7 @@ def observe_quests(packets, *, build, additive_quests=(), history_quests=()):
                     observation["history"] = list(zip(times, prefixes[1:]))
         observations[key] = observation
     return observations, {
-        "status": "partial" if failures else "available",
+        "status": "partial" if failures or modern else "available",
         "revision": REVISION,
         "failures": failures,
         "snapshotOwners": len(snapshots),

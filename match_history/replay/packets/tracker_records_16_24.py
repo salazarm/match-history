@@ -208,7 +208,7 @@ def tracker_blocks(blocks):
     return [
         row
         for row in blocks
-        if row[3] in (311, 1127, 292, 1288, 225, 252)
+        if row[3] in (26, 311, 1127, 292, 1288, 225, 252)
         or (row[3] in ROSTER_IDS and row[:2] == (2, 1))
     ]
 
@@ -419,3 +419,57 @@ def item_swap(p):
     if len(p) != cursor:
         raise ValueError("Unknown swap layout")
     return source, destination
+
+
+# Packet 26 stores absolute quest progress by one-based footer position.
+# This is a separate owner field from item and buff counters. The short
+# progress sequence was verified against takedowns since acquisition.
+QUEST_OWNERS = bytes.fromhex("212f2a28292706040503")
+QUEST_GROUPS = bytes.fromhex("188a9968f4d9bc54")
+QUEST_LENGTHS = bytes.fromhex("b4b2b0bebcba")
+QUEST_PROGRESS = bytes.fromhex("111b161415131a1819171e1c1d3f0200")  # 3..18
+SHORT_QUESTS = {
+    bytes.fromhex("bca133322f"): 737583260,  # Urf's Champion
+    bytes.fromhex("301924360b"): 3942529760,  # Wooglet's Witchcap
+    bytes.fromhex("23cdbfc402"): 4045964794,  # Icathia's Fall
+    bytes.fromhex("19c1268a0d"): 3665676277,  # From Downtown
+    bytes.fromhex("e0be883b0c"): 3419737473,  # Pursuit of Power
+    bytes.fromhex("9e17962b0c"): 3486120747,  # Ultra Hydra
+}
+
+
+def _quest_group(data):
+    if len(data) < 8 or data[0] not in QUEST_LENGTHS or data[-1] not in QUEST_OWNERS:
+        return None
+    pos = 1
+    rows = []
+    for _ in range(QUEST_LENGTHS.index(data[0]) + 1):
+        if pos + 6 >= len(data) or data[pos] >> 4 != 5:
+            return None
+        flag = data[pos]
+        quest = SHORT_QUESTS.get(data[pos + 1 : pos + 6])
+        pos += 6
+        value = {10: 0, 8: 1, 0: 2}.get(flag & 14)
+        if value is None:
+            if data[pos] not in QUEST_PROGRESS:
+                return None
+            value = QUEST_PROGRESS.index(data[pos]) + 3
+            pos += 1
+        if flag & 1:
+            if pos >= len(data) or data[pos] != 32:
+                return None
+            pos += 1
+        if quest is not None:
+            rows.append({"questId": quest, "progress": value, "flag": bool(flag & 1)})
+    if pos != len(data) - 1:
+        return None
+    return {"owner": QUEST_OWNERS.index(data[-1]) + 1, "quests": rows}
+
+
+def quest_snapshot(payload):
+    if len(payload) < 3 or payload[0] != 226 or payload[1] not in QUEST_GROUPS:
+        return []
+    groups = payload[2:].split(b"\x70")
+    if groups[0] or len(groups) != QUEST_GROUPS.index(payload[1]) + 2:
+        return []
+    return [group for raw in groups[1:] if (group := _quest_group(raw)) is not None]

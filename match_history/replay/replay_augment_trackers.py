@@ -853,7 +853,7 @@ def extract_replay_augment_trackers(
             grant_blocks.append((kind, chunk, time, packet_id, sender, payload))
         if not modern and packet_id == ATTRIBUTE_PROFILE["packetId"]:
             attribute_blocks.append((kind, chunk, time, packet_id, sender, payload))
-        if not modern and packet_id in (304, 1175):
+        if (modern and packet_id == 26 and kind == 2) or (not modern and packet_id in (304, 1175)):
             quest_packets.append((time, packet_order, kind, packet_id, payload))
         if packet_id in tracker_ops:
             identity = (time, packet_id, sender, payload)

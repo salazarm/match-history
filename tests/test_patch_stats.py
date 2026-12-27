@@ -161,7 +161,22 @@ class PatchGateTests(unittest.TestCase):
             trackedItems=10,
         )
         self.assertEqual(failures(baseline), [])
+        self.assertTrue(failures(dict(baseline, eligibleQuests=3, questCounters=0)))
         self.assertTrue(failures(dict(baseline, trackedPicks=8), baseline))
         self.assertTrue(
             failures(dict(baseline, snapshots=2, eligibleConversions=1, derivedStats=0))
         )
+
+
+class QuestProgressTests(unittest.TestCase):
+    def test_short_snapshot_uses_footer_owner_and_latest_absolute_count(self):
+        from match_history.replay.replay_quests import observe_quests
+
+        first = bytes.fromhex("e21870b45ebca133322f112a")
+        last = bytes.fromhex("e21870b453bca133322f00202a")
+        packets = [(120, 1, 2, 26, first), (180, 2, 2, 26, last), (240, 3, 2, 26, last[:-1])]
+        observed, _ = observe_quests(packets, build="16.24.846.9498", history_quests={737583260})
+        self.assertEqual(set(observed), {(3, 737583260)})
+        self.assertEqual(observed[3, 737583260]["history"], [(120, 3), (180, 18)])
+        self.assertEqual(observed[3, 737583260]["value"], 18)
+        self.assertFalse(observe_quests(packets, build="16.25.0.0")[0])

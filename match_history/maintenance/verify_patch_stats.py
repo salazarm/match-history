@@ -76,6 +76,13 @@ def coverage(data):
             if item and (item == 3084 or ITEMS["items"].get(str(item), {}).get("counters")):
                 result["eligibleItems"] += 1
                 result["trackedItems"] += bool(equipment.get((p["id"], slot, item)))
+    result["questCounters"] = sum(
+        metric.get("source") == "recorded-quest-progress" and metric.get("value") is not None
+        for player in augments.get("players", ())
+        for augment in player["augments"]
+        for metric in augment.get("metrics", ())
+    )
+    result["eligibleQuests"] = sum(a in {1154, 1156, 1361, 2103, 2116, 2141} for _, a in acquired)
     result.update(
         acquisitions=len(acquired),
         augmentCounters=sum(recorded.values()),
@@ -108,6 +115,8 @@ def failures(report, baseline=None):
     for key in DOMAINS:
         if not report.get(key):
             issues.append("No evidence for " + key)
+    if report.get("eligibleQuests") and not report.get("questCounters"):
+        issues.append("Quest augments acquired without progress counters")
     if report.get("conversionProbeFailed"):
         issues.append("Derived stat calculation unavailable for this build")
     if report.get("eligibleConversions") and not report.get("derivedStats"):
