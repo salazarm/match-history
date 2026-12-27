@@ -108,6 +108,11 @@ describe("history", () => {
     dialog.showModal = vi.fn();
     fireEvent.click(screen.getByText(/2 downloads queued/));
     expect(screen.getByText("Resume queue")).toBeTruthy();
+    expect(screen.getAllByLabelText("Move up")[0]?.textContent).toBe("\u2191");
+    expect(screen.getAllByLabelText("Move down")[0]?.textContent).toBe("\u2193");
+    expect(screen.getByText(/2 downloads queued/).textContent).toBe(
+      "2 downloads queued \u00b7 Paused",
+    );
     expect(screen.getByText("Downloading")).toBeTruthy();
     expect(screen.getAllByText("Cancel")).toHaveLength(2);
     fireEvent.click(screen.getByText("Resume"));

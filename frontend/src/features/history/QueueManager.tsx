@@ -66,13 +66,13 @@ export function QueueManager({ rows }: { rows: HistoryRow[] }) {
     const pct = progress?.[id]?.downloadProgress;
     return (
       <li key={id} className="dq-row">
-        <span className="dq-rank">{isActive ? "â" : index + 1}</span>
+        <span className="dq-rank">{isActive ? "↓" : index + 1}</span>
         {champion && <Portrait champion={champion} size={34} />}
         <div className="dq-match">
           <strong>{champion ?? id}</strong> {summary && modeLabel(summary.queueId, summary.mapId)}
           <small>
             {label}
-            {hold ? " Â· Paused" : until ? ` Â· Retry ${dateLabel(until)}` : ""}
+            {hold ? " · Paused" : until ? ` · Retry ${dateLabel(until)}` : ""}
           </small>
         </div>
         {isActive ? (
@@ -97,7 +97,7 @@ export function QueueManager({ rows }: { rows: HistoryRow[] }) {
               aria-label="Move up"
               onClick={() => change("up", id)}
             >
-              â
+              ↑
             </button>
             <button
               type="button"
@@ -105,7 +105,7 @@ export function QueueManager({ rows }: { rows: HistoryRow[] }) {
               aria-label="Move down"
               onClick={() => change("down", id)}
             >
-              â
+              ↓
             </button>
             <button type="button" onClick={() => change(hold ? "resume" : "pause", id)}>
               {hold ? "Resume" : "Pause"}
@@ -130,7 +130,7 @@ export function QueueManager({ rows }: { rows: HistoryRow[] }) {
           dialog.current?.showModal();
         }}
       >
-        {number(count)} {count === 1 ? "download" : "downloads"} queued{paused ? " Â· Paused" : ""}
+        {number(count)} {count === 1 ? "download" : "downloads"} queued{paused ? " · Paused" : ""}
       </button>
       <dialog className="dq" ref={dialog} aria-labelledby="dq-title" onClose={() => setOpen(false)}>
         {open && (
@@ -156,7 +156,7 @@ export function QueueManager({ rows }: { rows: HistoryRow[] }) {
             </p>
             {retryAt ? (
               <p className="dq-note">
-                {limited ? "League replay limit reached" : "Waiting for League"} Â· Retry{" "}
+                {limited ? "League replay limit reached" : "Waiting for League"} · Retry{" "}
                 {dateLabel(retryAt)}
               </p>
             ) : ids.some((id) => progress?.[id]?.message.startsWith("Open League")) ? (
