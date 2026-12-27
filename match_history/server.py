@@ -382,6 +382,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     while True:
                         index = _read_json(HERE / "cache/index.json", {"matches": []})
+                        report_day = time.gmtime()[:3]
                         progress = (
                             self.server.imports.report(index, self.server.acquirer)
                             if hasattr(self.server, "imports")
@@ -402,6 +403,8 @@ class Handler(SimpleHTTPRequestHandler):
                                 updates.get(timeout=15)
                                 break
                             except Empty:
+                                if not match_id and time.gmtime()[:3] != report_day:
+                                    break
                                 self.wfile.write(b": keepalive\n\n")
                                 self.wfile.flush()
                 except BrokenPipeError, ConnectionResetError, ConnectionAbortedError:

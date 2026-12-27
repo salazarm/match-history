@@ -949,6 +949,7 @@ export const ProgressSchema = z.object({
   downloadProgress: finite.nullable().optional(),
 });
 export const ImportEventSchema = z.object({
+  replayAllowance: z.object({ remaining: z.number(), limited: z.boolean() }).optional(),
   matches: z.record(z.string(), ProgressSchema).default({}),
   indexRevision: z.string().nullable().optional(),
   observedAt: finite.optional(),

@@ -90,6 +90,14 @@ function mount() {
   );
 }
 describe("history", () => {
+  it("distinguishes estimated downloads from a confirmed limit", () => {
+    useUiStore.setState({ replayAllowance: { remaining: 1, limited: false } });
+    mount();
+    expect(screen.getByText("Est. 1 replay download left today")).toBeTruthy();
+    act(() => useUiStore.setState({ replayAllowance: { remaining: 0, limited: true } }));
+    expect(screen.getByText("0 replay downloads left today")).toBeTruthy();
+    act(() => useUiStore.setState({ replayAllowance: undefined }));
+  });
   it("shows portraits without loading every match report", async () => {
     vi.mocked(getMatch).mockClear();
     mount();

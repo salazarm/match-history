@@ -261,4 +261,18 @@ class ImportRequests:
             if changed:
                 self._save()
         self._notify(changed)
-        return {"matches": result, "retryAt": quota or retry, "observedAt": timestamp}
+        # Riot patch 26.23 sets 50/day. League reports exhaustion, not a balance.
+        day = now.date().isoformat()
+        used = sum(
+            item.get("status") == "downloaded" and str(item.get("observedAt")).startswith(day)
+            for item in acquirer.state.get("matches", {}).copy().values()
+        )
+        return {
+            "matches": result,
+            "retryAt": quota or retry,
+            "observedAt": timestamp,
+            "replayAllowance": {
+                "remaining": 0 if quota else max(0, 50 - used),
+                "limited": bool(quota),
+            },
+        }

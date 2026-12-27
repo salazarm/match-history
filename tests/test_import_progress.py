@@ -82,6 +82,20 @@ class ProgressTests(unittest.TestCase):
         self.assertIsNone(value["estimatedRemainingSeconds"])
         self.assertEqual(value["elapsedSeconds"], 20)
 
+    def test_daily_allowance_counts_only_completed_downloads_today(self):
+        self.acquirer.state["matches"] = {
+            "a": {"status": "downloaded", "observedAt": datetime.now(UTC).isoformat()},
+            "b": {"status": "downloaded", "observedAt": "2020-01-01T00:00:00+00:00"},
+            "c": {"status": "unavailable", "observedAt": datetime.now(UTC).isoformat()},
+        }
+
+        def allowance():
+            return self.requests.report(self.index, self.acquirer)["replayAllowance"]
+
+        self.assertEqual(allowance(), {"remaining": 49, "limited": False})
+        self.acquirer.state["quotaUntil"] = "2099-01-01T00:00:00+00:00"
+        self.assertEqual(allowance(), {"remaining": 0, "limited": True})
+
     def test_analysis_median_survives_restart_and_unchanged_report_does_not_write(self):
         self.acquirer._existing = lambda identity: True
         value = self.report(100)

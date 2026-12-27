@@ -146,7 +146,7 @@ small {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-inline: 12px 8px;
+  padding-inline-start: 12px;
   color: var(--cream);
   font-size: 12px;
 }
@@ -154,8 +154,8 @@ small {
 .desktop-title-settings {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 30px;
+  flex: 0 0 46px;
+  height: 100%;
   margin-inline-start: auto;
   color: var(--gold);
   text-decoration: none;

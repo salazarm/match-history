@@ -169,6 +169,7 @@ export const IndividualRow = memo(function IndividualRow({
 });
 
 export function History() {
+  const allowance = useUiStore((state) => state.replayAllowance);
   const query = useHistory(),
     catalog = useCatalog(),
     client = useQueryClient();
@@ -318,6 +319,20 @@ export function History() {
           Filters{view.outcome !== "all" || view.mode !== "all" ? " •" : ""}
         </button>
         <span className="history-count">{number(filtered.length)} games</span>
+        {allowance && (
+          <span
+            className="replay-allowance"
+            title={
+              allowance.limited
+                ? "League confirmed the daily replay limit."
+                : "Based on 50 downloads per UTC day. Downloads outside Match History may reduce this estimate."
+            }
+          >
+            {allowance.limited ? "" : "Est. "}
+            {allowance.remaining} replay {allowance.remaining === 1 ? "download" : "downloads"} left
+            today
+          </span>
+        )}
         <button type="button" disabled={syncing} onClick={() => void refresh()}>
           {syncing ? "Checking…" : "Refresh"}
         </button>

@@ -29,6 +29,7 @@ type State = {
   sessions: Record<string, MatchView>;
   history: HistoryView;
   spikeTimelines: { casts: boolean; hits: boolean };
+  replayAllowance?: { remaining: number; limited: boolean } | undefined;
   progress: Record<string, Progress | null>;
   toasts: Toast[];
   ensureSession: (id: string, duration: number, players: number[]) => void;
