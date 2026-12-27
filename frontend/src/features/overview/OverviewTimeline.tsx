@@ -34,7 +34,7 @@ export function OverviewTimeline({
         </strong>
         <span>
           {range
-            ? `Match state at ${clock(range.until)} · Item and augment totals for selected range`
+            ? `Loadout at ${clock(range.until)} · Item and augment totals for selected range`
             : final
               ? "Match results"
               : "Match state at the selected time"}
@@ -85,6 +85,12 @@ export function OverviewTimeline({
         data={data}
         onSelect={range ? undefined : (event) => onChange(event.time)}
       />
+      {range && range.until < data.duration && (
+        <p className="overview-timeline-evidence">
+          Only augments observed by {clock(range.until)} are shown. Picks without timing appear at
+          Final.
+        </p>
+      )}
       {!range && !final && (
         <p className="overview-timeline-evidence">
           Damage and KDA through {clock(value)} · attributes use their latest recorded observation.

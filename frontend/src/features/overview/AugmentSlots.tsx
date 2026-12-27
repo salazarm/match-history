@@ -21,12 +21,20 @@ export function orderedAugmentIds(
   data: MatchData,
   participantId: number,
   time: number,
+  heldOnly = false,
 ) {
   const recorded = ids?.flatMap((id) => (id ? [id] : [])) ?? [];
   const grants = observedAugmentGrants(data, participantId, time);
   const grantors = new Set(recorded);
   const nested = new Set(
     grants.filter((grant) => grantors.has(grant.grantingAugmentId)).map((grant) => grant.augmentId),
+  );
+  const replaced = new Set(
+    heldOnly
+      ? data.augmentTrackers?.provenance?.augmentReplacements
+          ?.filter((row) => row.participantId === participantId && row.time <= time)
+          .map((row) => row.augmentId)
+      : [],
   );
   const observedAt = new Map<number, number>();
   for (const entry of [
@@ -41,7 +49,7 @@ export function orderedAugmentIds(
     }
   }
   return [...new Set([...recorded, ...grants.map((grant) => grant.augmentId)])]
-    .filter((id) => !nested.has(id))
+    .filter((id) => !nested.has(id) && !replaced.has(id))
     .sort(
       (left, right) => (observedAt.get(left) ?? Infinity) - (observedAt.get(right) ?? Infinity),
     );
@@ -63,7 +71,7 @@ export function AugmentSlots({
   from?: number;
 }) {
   const { augments, empowerments } = splitLoadoutAugments(
-    orderedAugmentIds(ids, data, participantId, time),
+    orderedAugmentIds(ids, data, participantId, time, from !== undefined),
   );
   const pandoraGrants = data.augmentTrackers?.provenance?.pandoraGrants ?? [];
   const slots: (number | { replacedBy: number })[] = augments.flatMap<
@@ -79,7 +87,7 @@ export function AugmentSlots({
         )
         .map((grant) => grant.augmentId),
     );
-    return grants.size > index + 1 ? [{ replacedBy: id }, id] : [id];
+    return from === undefined && grants.size > index + 1 ? [{ replacedBy: id }, id] : [id];
   });
   const overflow = slots.length > visibleSlots ? slots.slice(visibleSlots - 1) : [];
   const visible = overflow.length ? slots.slice(0, visibleSlots - 1) : slots;

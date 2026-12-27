@@ -182,7 +182,37 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
     )
       validatedBuilds.add(person.id);
   }
-  const acquisitions = data.augmentTrackers?.provenance?.augmentAcquisitions ?? [];
+  // An observed effect proves ownership by that instant, never at an earlier level or offer.
+  // Keep these bounds separate from acquisition provenance and interval statistics.
+  const observed = new Map<number, Map<number, number>>();
+  function observe(owner: number, id: number, time: number | null | undefined) {
+    if (time == null || time < 0 || time > data.duration) return;
+    const picks = observed.get(owner) ?? new Map<number, number>();
+    picks.set(id, Math.min(time, picks.get(id) ?? Infinity));
+    observed.set(owner, picks);
+  }
+  const provenance = data.augmentTrackers?.provenance;
+  for (const row of provenance?.augmentAcquisitions ?? [])
+    observe(row.participantId, row.augmentId, row.firstObservedAt);
+  for (const row of provenance?.pandoraGrants ?? [])
+    observe(row.participantId, row.pandoraId, row.firstObservedAt);
+  for (const row of [...(provenance?.transmuteGrants ?? []), ...(provenance?.soulGrants ?? [])])
+    observe(row.participantId, row.grantingAugmentId, row.firstObservedAt);
+  for (const row of data.augmentStatBonuses?.players ?? [])
+    for (const metric of row.metrics) observe(row.participantId, row.augmentId, metric.acquiredAt);
+  for (const row of data.casts?.augmentActivations ?? [])
+    observe(row.participantId, row.augmentId, row.start);
+  for (const person of data.augmentTrackers?.players ?? [])
+    for (const augment of person.augments)
+      for (const metric of augment.metrics) {
+        for (const period of metric.history ?? [])
+          observe(person.participantId, augment.augmentId, period.samples[0]?.time);
+        if (metric.value !== null)
+          observe(person.participantId, augment.augmentId, metric.lastObservedAt);
+      }
+  const observedAugments = new Map(
+    [...observed].map(([owner, picks]) => [owner, [...picks].sort((a, b) => a[1] - b[1])]),
+  );
   const bonusPeaks = new Map<BonusMetric, Entry<BonusMetric>[]>();
   for (const person of data.augmentStatBonuses?.players ?? []) {
     for (const metric of person.metrics) {
@@ -285,16 +315,16 @@ export function createOverviewProjection(data: MatchData, suppliedStats?: Advanc
               ? "partial"
               : "unavailable";
         inventories.set(person.id, status);
-        const augments = acquisitions
-          .filter((entry) => entry.participantId === person.id && entry.firstObservedAt <= time)
-          .map((entry) => entry.augmentId);
+        const augments = (observedAugments.get(person.id) ?? [])
+          .filter(([, firstSeen]) => firstSeen <= time)
+          .map(([id]) => id);
         return {
           id: person.id,
           skinId: original?.skinId,
           values: observed,
           items: build?.items ?? [],
           spells: original?.spells ?? [],
-          augments: [...new Set(augments)],
+          augments,
         };
       }),
       teams: [...new Set(players.map((p) => p.team))].map((team) => ({

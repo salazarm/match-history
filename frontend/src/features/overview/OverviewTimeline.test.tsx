@@ -175,6 +175,47 @@ it("shows a replaced pick before Pandora when two grants survive and the origina
   expect(within(slots).getByRole("button", { name: "Show 2 more augments" })).toBeTruthy();
 });
 
+it("uses the end of the range for held augments and keeps earlier picks until replaced", () => {
+  const data = overviewFixture();
+  const provenance = data.augmentTrackers?.provenance;
+  if (!provenance) throw Error("Missing provenance");
+  provenance.augmentReplacements = [{ participantId: 1, augmentId: 300, time: 70 }];
+  provenance.pandoraGrants.push(
+    { participantId: 1, pandoraId: 12317, augmentId: 2141, firstObservedAt: 70 },
+    { participantId: 1, pandoraId: 12317, augmentId: 2099, firstObservedAt: 70 },
+  );
+  render(<Overview data={data} />);
+  fireEvent.click(screen.getByRole("button", { name: "Range" }));
+  const end = screen.getByRole("slider", { name: "Overview range: end" });
+  const start = screen.getByRole("slider", { name: "Overview range: start" });
+  fireEvent.keyDown(end, { key: "ArrowLeft", shiftKey: true });
+  fireEvent.keyDown(start, { key: "ArrowRight", shiftKey: true });
+  const first = screen.getByRole("button", { name: "Inspect Champion1, Player1" }).closest("tr");
+  if (!first) throw Error("Missing player row");
+  const slots = within(first);
+  expect(slots.queryByRole("button", { name: /Observed Augment/ })).toBeNull();
+  expect(slots.queryByRole("img", { name: /Earlier augment/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Future Augment" })).toBeNull();
+  const box = slots.getByRole("button", { name: "augment 12317" });
+  expect(slots.queryByRole("button", { name: "augment 2141" })).toBeNull();
+  fireEvent.mouseEnter(box);
+  expect(
+    within(screen.getByRole("dialog", { name: "augment 12317" })).getByRole("button", {
+      name: "augment 2141",
+    }),
+  ).toBeTruthy();
+  fireEvent.keyDown(end, { key: "ArrowLeft" });
+  expect(slots.getByRole("button", { name: "Observed Augment" })).toBeTruthy();
+  expect(slots.queryByRole("button", { name: "augment 12317" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Inspect Champion1, Player1" }));
+  expect(
+    within(screen.getByRole("complementary", { name: "Champion1 player details" })).getByRole(
+      "button",
+      { name: "Observed Augment" },
+    ),
+  ).toBeTruthy();
+});
+
 it("updates all ten overview rows and build icons together at the selected moment", () => {
   const data = overviewFixture();
   render(<Overview data={data} />);

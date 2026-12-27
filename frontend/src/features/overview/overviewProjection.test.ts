@@ -46,6 +46,19 @@ describe("overview projection", () => {
       totalHeal: 100,
     });
   });
+  it("uses the first recorded counter sample when acquisition timing is missing", () => {
+    const data = overviewFixture();
+    const tracker = data.augmentTrackers;
+    const metric = tracker?.players[0]?.augments[0]?.metrics[0];
+    if (!tracker?.provenance || !metric) throw Error("Missing recorded sample");
+    tracker.provenance.augmentAcquisitions = [];
+    metric.history = [{ start: 10, samples: [{ time: 44, value: 5 }] }];
+    const projection = createOverviewProjection(data);
+    expect(projection.at(43).data.matchDetails?.players[0]?.augments).toEqual([]);
+    expect(projection.at(44).data.matchDetails?.players[0]?.augments).toEqual([300]);
+    expect(projection.at(99).data.matchDetails?.players[5]?.augments).toEqual([]);
+    expect(tracker.provenance.augmentAcquisitions).toEqual([]);
+  });
   it("restores the authoritative end result without rewriting its data", () => {
     const data = overviewFixture(),
       projection = createOverviewProjection(data);

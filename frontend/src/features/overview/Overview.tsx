@@ -234,7 +234,9 @@ export function Overview({
   const player = data.players.find((person) => person.id === selected),
     detail = player ? byId.get(player.id) : undefined;
   const { augments: playerAugments, empowerments: playerEmpowerments } = splitLoadoutAugments(
-    player ? orderedAugmentIds(detail?.augments, data, player.id, moment.time) : [],
+    player
+      ? orderedAugmentIds(detail?.augments, data, player.id, moment.time, range !== undefined)
+      : [],
   );
   const stickerStats = data.augmentTrackers?.provenance?.heartsteelStickers?.observations
     .find((entry) => entry.participantId === player?.id)
