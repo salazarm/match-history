@@ -52,6 +52,7 @@ class IncrementalImportTests(unittest.TestCase):
             acquirer = Mock(state={"active": None, "matches": {}})
             acquirer.tick.return_value = {"status": "idle"}
             requests = Mock()
+            requests.scheduled.side_effect = lambda rows: rows
             requests.ids.return_value = {"NA1_3"}
             with (
                 patch.object(server, "HERE", root),
@@ -67,7 +68,7 @@ class IncrementalImportTests(unittest.TestCase):
             self.assertEqual(
                 [r["matchId"] for r in acquirer.tick.call_args.args[0]], ["NA1_2", "NA1_3"]
             )
-            self.assertEqual(acquirer.tick.call_args.kwargs["preferred_ids"], {"NA1_3"})
+            self.assertTrue(acquirer.tick.call_args.kwargs["ordered"])
 
     def test_opening_cached_summary_serves_react_shell_and_json_without_generating_pages(self):
         with tempfile.TemporaryDirectory() as folder:

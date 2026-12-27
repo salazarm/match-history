@@ -17,6 +17,8 @@ class ImportRequests:
         self.lock = threading.RLock()
         state = _read_json(self.path, {"matches": {}})
         self.matches = state.get("matches", {})
+        self.paused = state.get("paused", False)
+        self.priority = state.get("priority", [])
         self.timings = state.get("stageTimings", {})
         self._timed_stages = {}
         self._seen_at = {}
@@ -25,7 +27,13 @@ class ImportRequests:
     def _save(self):
         _atomic_json(
             self.path,
-            {"schema": "manual-imports/v1", "matches": self.matches, "stageTimings": self.timings},
+            {
+                "schema": "manual-imports/v1",
+                "matches": self.matches,
+                "stageTimings": self.timings,
+                "paused": self.paused,
+                "priority": self.priority,
+            },
         )
 
     def _notify(self, identities):
@@ -55,6 +63,7 @@ class ImportRequests:
             previous = self.matches.get(match_id)
             if (
                 previous
+                and not previous.get("control")
                 and previous.get("stage") in ("queued", "analyzing", "downloading")
                 and not previous.get("error")
             ):
@@ -63,6 +72,67 @@ class ImportRequests:
             self._timed_stages.pop(match_id, None)
             self._save()
         self._notify([match_id])
+
+    def ordered(self, rows):
+        ranks = {key: -i for i, key in enumerate(self.priority)}
+        return sorted(
+            rows,
+            key=lambda row: (
+                ranks.get(row["matchId"], -len(ranks)),
+                not self.matches[row["matchId"]].get("automatic"),
+                row.get("summary", {}).get("playedAt") or "",
+            ),
+            reverse=True,
+        )
+
+    def scheduled(self, rows):
+        with self.lock:
+            if self.paused:
+                return []
+            return self.ordered(
+                [row for row in rows if not self.matches[row["matchId"]].get("control")]
+            )
+
+    def manage(self, index, acquirer, command):
+        action = command.get("action")
+        identity = command.get("matchId")
+        with self.lock:
+            if action in ("pauseAll", "resumeAll"):
+                self.paused = action == "pauseAll"
+                identity = "*"
+            else:
+                report = self.report(index, acquirer)
+                order = report["queue"]["ids"]
+                if (
+                    action == "undo"
+                    and report["matches"].get(identity, {}).get("status") == "canceled"
+                ):
+                    self.matches[identity]["control"] = self.matches[identity].pop(
+                        "beforeCancel", None
+                    )
+                elif identity not in order:
+                    raise ValueError("This download is no longer queued.")
+                elif action in ("pause", "resume", "cancel"):
+                    if action == "cancel":
+                        self.matches[identity]["beforeCancel"] = self.matches[identity].get(
+                            "control"
+                        )
+                    self.matches[identity]["control"] = {
+                        "pause": "paused",
+                        "resume": None,
+                        "cancel": "canceled",
+                    }[action]
+                elif action in ("first", "up", "down"):
+                    i = order.index(identity)
+                    j = {"first": 0, "up": max(0, i - 1), "down": min(len(order) - 1, i + 1)}[
+                        action
+                    ]
+                    order.insert(j, order.pop(i))
+                    self.priority = order
+                else:
+                    raise ValueError("Unknown queue action.")
+            self._save()
+        self._notify([identity])
 
     def mark_errors(self, errors):
         with self.lock:
@@ -245,6 +315,12 @@ class ImportRequests:
                             "Detailed analysis is not supported for this replay build",
                         )
                     )
+                elif self.matches[identity].get("control") == "canceled":
+                    status, message = "canceled", "Download canceled"
+                elif self.matches[identity].get("control") == "paused":
+                    status, message = "waiting", "Download paused"
+                elif self.paused:
+                    status, message = "waiting", "Download queue paused"
                 elif quota:
                     resume = datetime.fromisoformat(quota).astimezone().strftime("%b %d at %H:%M")
                     status, message = "waiting", f"League replay limit reached. Retrying {resume}."
@@ -258,6 +334,29 @@ class ImportRequests:
                 result[identity] = {"status": status, "message": message, **progress}
                 if transitioned:
                     changed.append(identity)
+            pending = self.ordered(
+                [
+                    rows[key]
+                    for key, value in result.items()
+                    if value["status"] in ("queued", "waiting")
+                ]
+            )
+            ids = [row["matchId"] for row in pending]
+            queue = {
+                "ids": ids,
+                "paused": self.paused,
+                "held": [key for key in ids if self.matches[key].get("control") == "paused"],
+                "active": next(
+                    (key for key, value in result.items() if value["status"] == "downloading"), None
+                ),
+                "retryAt": quota or retry,
+                "deferred": {
+                    key: until
+                    for key in ids
+                    if (until := acquirer.state.get("matches", {}).get(key, {}).get("retryAt"))
+                    and datetime.fromisoformat(until) > now
+                },
+            }
             if changed:
                 self._save()
         self._notify(changed)
@@ -269,6 +368,7 @@ class ImportRequests:
         )
         return {
             "matches": result,
+            "queue": queue,
             "retryAt": quota or retry,
             "observedAt": timestamp,
             "replayAllowance": {

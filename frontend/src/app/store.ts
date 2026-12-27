@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Progress, TimeRange } from "../domain/model";
+import type { DownloadQueue, Progress, TimeRange } from "../domain/model";
 
 export type MatchTab = "overview" | "graphs" | "stats" | "spikes" | "killmap" | "actions";
 export type GraphMetric = "cumulative" | "interval" | "instances" | "ks" | "gold" | "cs";
@@ -29,7 +29,7 @@ type State = {
   sessions: Record<string, MatchView>;
   history: HistoryView;
   spikeTimelines: { casts: boolean; hits: boolean };
-  queuedDownloads?: number | undefined;
+  queue?: DownloadQueue | undefined;
   replayAllowance?: { remaining: number; limited: boolean } | undefined;
   progress: Record<string, Progress | null>;
   toasts: Toast[];

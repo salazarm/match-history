@@ -33,7 +33,15 @@ FOLDERS = [
 ]
 
 
+_dispatch = threading.Lock()
+
+
 def acquire_new(index, client, acquirer, requests):
+    with _dispatch:
+        return _dispatch_new(index, client, acquirer, requests)
+
+
+def _dispatch_new(index, client, acquirer, requests):
     allowed = set(client.state.get("syncMatchIds", [])) if client else set()
     if requests:
         allowed.update(requests.ids())
@@ -58,8 +66,10 @@ def acquire_new(index, client, acquirer, requests):
                 > datetime.fromisoformat(prior["observedAt"]).timestamp()
             ):
                 acquirer.state["matches"].pop(identity, None)
+    if requests:
+        candidates = requests.scheduled(candidates)
     return (
-        acquirer.tick(candidates, preferred_ids=requests.ids() if requests else ())
+        acquirer.tick(candidates, ordered=bool(requests))
         if candidates or acquirer.state.get("active")
         else {"status": "idle"}
     )
@@ -141,6 +151,24 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Origin") not in (None, "http://" + self.headers.get("Host", "")):
             return self.send_json(403, {"error": "Use the app to request an import"})
+        if self.path == "/api/download-queue":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 1024:
+                    raise ValueError
+                command = json.loads(self.rfile.read(length))
+                if not isinstance(command, dict) or not isinstance(command.get("matchId", ""), str):
+                    raise ValueError
+                with _dispatch:
+                    index = _read_json(HERE / "cache/index.json", {"matches": []})
+                    self.server.imports.manage(index, self.server.acquirer, command)
+                return self.send_json(200, {"saved": True})
+            except ValueError:
+                return self.send_json(
+                    409, {"error": "Queue changed. Check the current order and try again."}
+                )
+            except OSError:
+                return self.send_json(503, {"error": "Could not save the download queue."})
         if self.path == "/api/decoder-lab":
             if not hasattr(self.server, "lab"):
                 return self.send_json(404, {"error": "Not found"})

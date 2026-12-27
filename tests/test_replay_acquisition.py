@@ -50,6 +50,10 @@ class Client:
 
 
 class AcquisitionTests(unittest.TestCase):
+    def test_explicit_order_beats_newer_match(self):
+        self.a.tick([match(1), match(2, "2026-11-27T10:00:00Z")], now=NOW, ordered=True)
+        self.assertIn("1", self.client.metadata)
+
     def test_prioritizes_eligible_manual_request(self):
         self.a.tick([match(1), match(2, "2026-11-27T10:00:00Z")], now=NOW, preferred_ids={"NA1_1"})
         self.assertIn("1", self.client.metadata)

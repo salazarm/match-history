@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Effect } from "effect";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getMatch, syncHistory } from "../../api/client";
+import { getMatch, request, syncHistory } from "../../api/client";
 import { useUiStore } from "../../app/store";
 import { HistorySchema } from "../../domain/model";
 import { filterHistory, History, IndividualRow } from "./History";
@@ -61,6 +61,7 @@ vi.mock("../../api/client", () => ({
   getMatch: vi.fn(async () => {
     throw new Error("Match prefetch is unavailable in this fixture");
   }),
+  request: vi.fn(() => Effect.succeed({ saved: true })),
   requestAnalysis: vi.fn(),
   syncHistory: vi.fn(),
 }));
@@ -76,6 +77,7 @@ beforeEach(() =>
       scroll: 0,
       filtersOpen: false,
     },
+    queue: undefined,
     progress: {},
     toasts: [],
   }),
@@ -90,15 +92,50 @@ function mount() {
   );
 }
 describe("history", () => {
+  it("manages queued matches across pages and separates active downloads", async () => {
+    const queue = {
+      ids: ["NA1_17", "NA1_2"],
+      held: ["NA1_17"],
+      paused: true,
+      active: "NA1_1",
+      retryAt: null,
+      deferred: {},
+    };
+    useUiStore.setState({ queue });
+    mount();
+    const dialog = document.querySelector("dialog");
+    if (!dialog) throw Error("Missing dialog");
+    dialog.showModal = vi.fn();
+    fireEvent.click(screen.getByText(/2 downloads queued/));
+    expect(screen.getByText("Resume queue")).toBeTruthy();
+    expect(screen.getByText("Downloading")).toBeTruthy();
+    expect(screen.getAllByText("Cancel")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Resume"));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        "/api/download-queue",
+        expect.anything(),
+        expect.objectContaining({ body: JSON.stringify({ action: "resume", matchId: "NA1_17" }) }),
+      ),
+    );
+  });
   it("updates the download count as the queue drains", () => {
-    useUiStore.setState({ queuedDownloads: 38 });
+    const queue = {
+      ids: Array.from({ length: 38 }, (_, i) => String(i)),
+      held: [],
+      paused: false,
+      active: null,
+      retryAt: null,
+      deferred: {},
+    };
+    useUiStore.setState({ queue });
     mount();
     expect(screen.getByText("38 downloads queued")).toBeTruthy();
-    act(() => useUiStore.setState({ queuedDownloads: 1 }));
+    act(() => useUiStore.setState({ queue: { ...queue, ids: ["1"] } }));
     expect(screen.getByText("1 download queued")).toBeTruthy();
-    act(() => useUiStore.setState({ queuedDownloads: 0 }));
+    act(() => useUiStore.setState({ queue: { ...queue, ids: [] } }));
     expect(screen.getByText("0 downloads queued")).toBeTruthy();
-    act(() => useUiStore.setState({ queuedDownloads: undefined }));
+    act(() => useUiStore.setState({ queue: undefined }));
   });
   it("distinguishes estimated downloads from a confirmed limit", () => {
     useUiStore.setState({ replayAllowance: { remaining: 1, limited: false } });

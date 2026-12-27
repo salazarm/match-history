@@ -81,10 +81,7 @@ export function useImportEvents() {
       "/api/import-events",
       ImportEventSchema,
       (event) => {
-        const queuedDownloads = Object.values(event.matches).filter(
-          ({ status }) => status === "queued" || status === "waiting",
-        ).length;
-        useUiStore.setState({ replayAllowance: event.replayAllowance, queuedDownloads });
+        useUiStore.setState({ replayAllowance: event.replayAllowance, queue: event.queue });
         for (const [id, progress] of Object.entries(event.matches)) {
           const previous = useUiStore.getState().progress[id];
           useUiStore.getState().setProgress(id, progress);

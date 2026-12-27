@@ -82,6 +82,44 @@ class ProgressTests(unittest.TestCase):
         self.assertIsNone(value["estimatedRemainingSeconds"])
         self.assertEqual(value["elapsedSeconds"], 20)
 
+    def test_queue_survives_sync_restart_and_quota(self):
+        self.index["matches"].extend([{**self.row, "matchId": key} for key in ["NA1_2", "NA1_3"]])
+        self.requests.track_automatic(["NA1_2", "NA1_3"])
+        self.acquirer.state["quotaUntil"] = "2099-01-01T00:00:00+00:00"
+
+        def change(action, key="NA1_3"):
+            self.requests.manage(self.index, self.acquirer, {"action": action, "matchId": key})
+
+        def pending():
+            return [row["matchId"] for row in self.requests.scheduled(self.index["matches"])]
+
+        change("first")
+        self.assertEqual(pending(), ["NA1_3", "NA1_1", "NA1_2"])
+        change("down")
+        self.assertEqual(pending(), ["NA1_1", "NA1_3", "NA1_2"])
+        change("up")
+        change("pause", "NA1_1")
+        change("cancel", "NA1_2")
+        change("pauseAll")
+        self.requests = ImportRequests(self.path)
+        self.requests.track_automatic(["NA1_2", "NA1_3"])
+        self.assertEqual(pending(), [])
+        change("resumeAll")
+        self.assertEqual(pending(), ["NA1_3"])
+        report = self.requests.report(self.index, self.acquirer)
+        self.assertEqual(report["queue"]["held"], ["NA1_1"])
+        self.assertEqual(report["queue"]["ids"], ["NA1_3", "NA1_1"])
+        self.assertTrue(report["replayAllowance"]["limited"])
+        change("undo", "NA1_2")
+        change("resume", "NA1_1")
+        self.assertEqual(pending(), ["NA1_3", "NA1_1", "NA1_2"])
+        change("cancel", "NA1_2")
+        self.requests.enqueue("NA1_2")
+        self.assertIn("NA1_2", pending())
+        self.acquirer.state["active"] = {"matchId": "NA1_3"}
+        with self.assertRaises(ValueError):
+            change("cancel")
+
     def test_daily_allowance_counts_only_completed_downloads_today(self):
         self.acquirer.state["matches"] = {
             "a": {"status": "downloaded", "observedAt": datetime.now(UTC).isoformat()},

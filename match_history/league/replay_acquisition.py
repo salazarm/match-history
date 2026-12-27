@@ -164,7 +164,7 @@ class ReplayAcquirer:
         self._save(now)
         return {"status": active["lastState"], "matchId": identity, "downloadProgress": progress}
 
-    def tick(self, matches, *, now=None, max_starts=1, preferred_ids=()):
+    def tick(self, matches, *, now=None, max_starts=1, preferred_ids=(), ordered=False):
         """Advance at most one active download; starts <=1 new game per tick.
 
         matches is the read-only cache index's matches list. Its historical
@@ -219,12 +219,16 @@ class ReplayAcquirer:
                     eligible.append(match)
                 if not eligible:
                     return {"status": "idle"}
-                match = max(
-                    eligible,
-                    key=lambda m: (
-                        m["matchId"] in preferred_ids,
-                        m["summary"].get("playedAt") or "",
-                    ),
+                match = (
+                    eligible[0]
+                    if ordered
+                    else max(
+                        eligible,
+                        key=lambda m: (
+                            m["matchId"] in preferred_ids,
+                            m["summary"].get("playedAt") or "",
+                        ),
+                    )
                 )
                 identity = match["matchId"]
                 queue = match["summary"]["queueId"]

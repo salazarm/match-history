@@ -23,6 +23,7 @@ import { Portrait } from "../../components/Portrait";
 import { ProgressIndicator } from "../../components/ProgressIndicator";
 import { clock, dateLabel, modeLabel, number, patchLabel } from "../../domain/format";
 import type { HistoryRow } from "../../domain/model";
+import { QueueManager } from "./QueueManager";
 import "./history.css";
 
 const PostgameReview =
@@ -169,7 +170,6 @@ export const IndividualRow = memo(function IndividualRow({
 });
 
 export function History() {
-  const queued = useUiStore((state) => state.queuedDownloads);
   const allowance = useUiStore((state) => state.replayAllowance);
   const query = useHistory(),
     catalog = useCatalog(),
@@ -320,14 +320,7 @@ export function History() {
           Filters{view.outcome !== "all" || view.mode !== "all" ? " •" : ""}
         </button>
         <span className="history-count">{number(filtered.length)} games</span>
-        {queued !== undefined && (
-          <span
-            className="replay-allowance"
-            title="Includes paused downloads across all pages and filters"
-          >
-            {number(queued)} {queued === 1 ? "download" : "downloads"} queued
-          </span>
-        )}
+        <QueueManager rows={query.data?.matches ?? []} />
         {allowance && (
           <span
             className="replay-allowance"

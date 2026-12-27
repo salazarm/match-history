@@ -286,3 +286,88 @@
   height: 5px;
   accent-color: var(--gold);
 }
+
+.dq {
+  width: min(820px, 94vw);
+  padding: 0;
+  border: 1px solid var(--gold);
+  background: var(--panel);
+  color: var(--cream);
+  box-shadow: 0 16px 60px #0009;
+}
+.dq::backdrop {
+  background: #01080fcc;
+}
+.dq-body {
+  display: flex;
+  flex-direction: column;
+  max-height: 82vh;
+  padding: 20px;
+  gap: 12px;
+  font-size: 14px;
+}
+.dq header,
+.dq-row,
+.dq-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dq h2,
+.dq p,
+.dq ol,
+.dq ul {
+  margin: 0;
+  padding: 0;
+}
+.dq h2,
+.dq-match {
+  flex: 1;
+}
+.dq p,
+.dq small,
+.dq-rank {
+  color: #a09b8c;
+}
+.dq small {
+  display: block;
+  margin-top: 4px;
+}
+.dq p.dq-note,
+.dq-note,
+.dq .dq-match strong {
+  color: var(--gold);
+}
+.dq [role="alert"] {
+  color: #ff8989;
+}
+.dq ol {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.dq-row {
+  padding: 10px 4px;
+  border-top: 1px solid var(--border);
+}
+.dq-match {
+  min-width: 175px;
+}
+.dq-rank {
+  width: 3ch;
+  text-align: center;
+}
+.dq-actions {
+  margin: 0;
+  padding: 0;
+  border: none;
+  gap: 4px;
+}
+.dq-actions button {
+  padding: 6px 9px;
+  min-width: 32px;
+}
+.dq-actions button:nth-child(4) {
+  min-width: 76px;
+}

@@ -948,7 +948,17 @@ export const ProgressSchema = z.object({
   estimateLabel: z.string().nullable().optional(),
   downloadProgress: finite.nullable().optional(),
 });
+const DownloadQueueSchema = z.object({
+  ids: z.array(z.string()),
+  held: z.array(z.string()),
+  paused: z.boolean(),
+  active: z.string().nullable(),
+  retryAt: z.string().nullable(),
+  deferred: z.record(z.string(), z.string()),
+});
+export type DownloadQueue = z.infer<typeof DownloadQueueSchema>;
 export const ImportEventSchema = z.object({
+  queue: DownloadQueueSchema.optional(),
   replayAllowance: z.object({ remaining: z.number(), limited: z.boolean() }).optional(),
   matches: z.record(z.string(), ProgressSchema).default({}),
   indexRevision: z.string().nullable().optional(),
