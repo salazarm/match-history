@@ -24,17 +24,23 @@ class ImportRequests:
         self._seen_at = {}
         self._published_readiness = {}
 
-    def _save(self):
+    def _commit(self, *, matches=None, timings=None, paused=None, priority=None):
+        """Persist candidate state before making it visible; caller holds self.lock."""
+        matches = self.matches if matches is None else matches
+        timings = self.timings if timings is None else timings
+        paused = self.paused if paused is None else paused
+        priority = self.priority if priority is None else priority
         _atomic_json(
             self.path,
             {
                 "schema": "manual-imports/v1",
-                "matches": self.matches,
-                "stageTimings": self.timings,
-                "paused": self.paused,
-                "priority": self.priority,
+                "matches": matches,
+                "stageTimings": timings,
+                "paused": paused,
+                "priority": priority,
             },
         )
+        self.matches, self.timings, self.paused, self.priority = matches, timings, paused, priority
 
     def _notify(self, identities):
         from match_history.storage.match_updates import published
@@ -49,13 +55,12 @@ class ImportRequests:
     def track_automatic(self, identities):
         # Observe the sync queue without giving it manual priority or resetting retry times.
         with self.lock:
-            added = []
+            added = {}
             for identity in identities:
-                if identity not in self.matches:
-                    self.matches[identity] = {"requestedAt": time.time(), "automatic": True}
-                    added.append(identity)
+                if identity not in self.matches and identity not in added:
+                    added[identity] = {"requestedAt": time.time(), "automatic": True}
             if added:
-                self._save()
+                self._commit(matches={**self.matches, **added})
         self._notify(added)
 
     def enqueue(self, match_id):
@@ -68,9 +73,8 @@ class ImportRequests:
                 and not previous.get("error")
             ):
                 return
-            self.matches[match_id] = {"requestedAt": time.time()}
+            self._commit(matches={**self.matches, match_id: {"requestedAt": time.time()}})
             self._timed_stages.pop(match_id, None)
-            self._save()
         self._notify([match_id])
 
     def ordered(self, rows):
@@ -97,55 +101,60 @@ class ImportRequests:
         action = command.get("action")
         identity = command.get("matchId")
         with self.lock:
-            if action in ("pauseAll", "resumeAll"):
-                self.paused = action == "pauseAll"
+            global_action = action in ("pauseAll", "resumeAll")
+            if not global_action:
+                report = self.report(index, acquirer)
+
+            # Stage the command after report() has persisted independent progress changes.
+            matches, paused, priority = self.matches, self.paused, self.priority
+            if global_action:
+                paused = action == "pauseAll"
                 identity = "*"
             else:
-                report = self.report(index, acquirer)
                 order = report["queue"]["ids"]
                 if (
                     action == "undo"
                     and report["matches"].get(identity, {}).get("status") == "canceled"
                 ):
-                    self.matches[identity]["control"] = self.matches[identity].pop(
-                        "beforeCancel", None
-                    )
+                    record = matches[identity].copy()
+                    record["control"] = record.pop("beforeCancel", None)
+                    matches = {**matches, identity: record}
                 elif identity not in order:
                     raise ValueError("This download is no longer queued.")
                 elif action in ("pause", "resume", "cancel"):
+                    record = matches[identity].copy()
                     if action == "cancel":
-                        self.matches[identity]["beforeCancel"] = self.matches[identity].get(
-                            "control"
-                        )
-                    self.matches[identity]["control"] = {
+                        record["beforeCancel"] = record.get("control")
+                    record["control"] = {
                         "pause": "paused",
                         "resume": None,
                         "cancel": "canceled",
                     }[action]
+                    matches = {**matches, identity: record}
                 elif action in ("first", "up", "down"):
                     i = order.index(identity)
                     j = {"first": 0, "up": max(0, i - 1), "down": min(len(order) - 1, i + 1)}[
                         action
                     ]
                     order.insert(j, order.pop(i))
-                    self.priority = order
+                    priority = order
                 else:
                     raise ValueError("Unknown queue action.")
-            self._save()
+            self._commit(matches=matches, paused=paused, priority=priority)
         self._notify([identity])
 
     def mark_errors(self, errors):
         with self.lock:
-            changed = []
+            changed = {}
             for error in errors:
                 identity = error["matchId"]
-                if identity in self.matches:
+                record = changed.get(identity, self.matches.get(identity))
+                if record is not None:
                     message = error.get("reason", "Could not analyze this replay")
-                    if self.matches[identity].get("error") != message:
-                        self.matches[identity]["error"] = message
-                        changed.append(identity)
+                    if record.get("error") != message:
+                        changed[identity] = {**record, "error": message}
             if changed:
-                self._save()
+                self._commit(matches={**self.matches, **changed})
         self._notify(changed)
 
     def requested_at(self, identity):
@@ -175,13 +184,14 @@ class ImportRequests:
         self._published_readiness[identity] = (revision, ready)
         return ready
 
-    def _progress(self, identity, status, row, active, now):
+    def _progress(self, identity, status, row, active, now, timings, timed_stages):
         record = self.matches[identity]
         previous = record.get("stage")
         changed = previous != status
         duration = row.get("summary", {}).get("durationSeconds")
         if changed:
-            tracked = self._timed_stages.pop(identity, None)
+            record = record.copy()
+            tracked = timed_stages.pop(identity, None)
             if (
                 tracked
                 and tracked[0] == previous
@@ -193,7 +203,7 @@ class ImportRequests:
                     sample = {"seconds": elapsed}
                     if isinstance(duration, (int, float)) and duration > 0:
                         sample["matchSeconds"] = duration
-                    self.timings[previous] = (self.timings.get(previous, []) + [sample])[-30:]
+                    timings[previous] = (timings.get(previous, []) + [sample])[-30:]
             started = now
             if status == "downloading" and active.get("startedAt"):
                 try:
@@ -206,8 +216,7 @@ class ImportRequests:
             else:
                 record.pop("completedAt", None)
             if status in ("downloading", "analyzing"):
-                self._timed_stages[identity] = (status, started)
-        self._seen_at[identity] = now
+                timed_stages[identity] = (status, started)
         requested = record.get("requestedAt", now)
         end = record.get("completedAt", now)
         elapsed = max(0, end - requested)
@@ -231,7 +240,7 @@ class ImportRequests:
             source = "download-progress"
         elif status in ("downloading", "analyzing"):
             estimates = []
-            for sample in self.timings.get(status, []):
+            for sample in timings.get(status, []):
                 seconds = sample.get("seconds")
                 if (
                     not isinstance(seconds, (int, float))
@@ -271,13 +280,15 @@ class ImportRequests:
             "estimateSource": source,
             "estimateLabel": label,
             "downloadProgress": progress,
-        }, changed
+        }, record if changed else None
 
     def report(self, index, acquirer):
         with self.lock:
             rows = {m["matchId"]: m for m in index["matches"]}
             result = {}
-            changed = []
+            changed = {}
+            timings = self.timings.copy()
+            timed_stages = self._timed_stages.copy()
             now = datetime.now(UTC)
             timestamp = time.time()
             quota = acquirer.state.get("quotaUntil")
@@ -330,10 +341,12 @@ class ImportRequests:
                     status, message = "waiting", "Replay is not ready; retrying automatically"
                 else:
                     status, message = "queued", "Queued for download and analysis"
-                progress, transitioned = self._progress(identity, status, row, active, timestamp)
+                progress, record = self._progress(
+                    identity, status, row, active, timestamp, timings, timed_stages
+                )
                 result[identity] = {"status": status, "message": message, **progress}
-                if transitioned:
-                    changed.append(identity)
+                if record is not None:
+                    changed[identity] = record
             pending = self.ordered(
                 [
                     rows[key]
@@ -358,7 +371,9 @@ class ImportRequests:
                 },
             }
             if changed:
-                self._save()
+                self._commit(matches={**self.matches, **changed}, timings=timings)
+                self._timed_stages = timed_stages
+            self._seen_at.update(dict.fromkeys(result, timestamp))
         self._notify(changed)
         # Riot patch 26.23 sets 50/day. League reports exhaustion, not a balance.
         day = now.date().isoformat()
