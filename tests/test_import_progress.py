@@ -47,6 +47,20 @@ class ProgressTests(unittest.TestCase):
         self.requests.enqueue("NA1_2")
         self.assertIn("NA1_2", self.requests.ids())
 
+    def test_limit_shows_local_retry_time_and_keeps_local_analysis_running(self):
+        self.acquirer.state["quotaUntil"] = "2099-01-01T00:00:00+00:00"
+        result = self.report(120)
+        self.assertEqual(result["status"], "waiting")
+        self.assertIn("League replay limit reached. Retrying", result["message"])
+        self.assertIn(
+            datetime.fromisoformat(self.acquirer.state["quotaUntil"])
+            .astimezone()
+            .strftime("%H:%M"),
+            result["message"],
+        )
+        self.acquirer._existing = lambda identity: True
+        self.assertEqual(self.report(130)["status"], "analyzing")
+
     def test_measured_download_progress_gives_remaining_and_wait_does_not(self):
         self.acquirer.state["active"] = {
             "matchId": "NA1_1",

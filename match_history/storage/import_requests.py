@@ -182,7 +182,7 @@ class ImportRequests:
                 source = "recent-stage-timings"
         label = None
         if status in ("downloading", "analyzing"):
-            label = "Estimating…"
+            label = "Estimatingâ€¦"
             if remaining is not None and remaining <= 0:
                 remaining = None
                 label = "Taking longer than usual"
@@ -228,7 +228,7 @@ class ImportRequests:
                         "Analysis failed: " + self.matches[identity]["error"],
                     )
                 elif active.get("matchId") == identity:
-                    status, message = "downloading", "Downloading replay…"
+                    status, message = "downloading", "Downloading replayâ€¦"
                 elif prior.get("status") in ("unavailable", "incompatible", "unsupported"):
                     status, message = (
                         "unavailable",
@@ -238,7 +238,7 @@ class ImportRequests:
                     from match_history.replay.damage_current import SUPPORTED_BUILDS
 
                     status, message = (
-                        ("analyzing", "Analyzing replay…")
+                        ("analyzing", "Analyzing replayâ€¦")
                         if row["build"] in SUPPORTED_BUILDS
                         else (
                             "unavailable",
@@ -246,7 +246,8 @@ class ImportRequests:
                         )
                     )
                 elif quota:
-                    status, message = "waiting", "Waiting for the replay download limit to reset"
+                    resume = datetime.fromisoformat(quota).astimezone().strftime("%b %d at %H:%M")
+                    status, message = "waiting", f"League replay limit reached. Retrying {resume}."
                 elif not league_lockfile().exists():
                     status, message = "waiting", "Open League of Legends to download this replay"
                 elif prior.get("status") == "retryable_state":

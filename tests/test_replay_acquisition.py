@@ -244,6 +244,34 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(self.a.tick(games, now=NOW + timedelta(seconds=6))["matchId"], "NA1_1")
         self.assertIsNone(self.a.state["quotaUntil"])
 
+    def test_delayed_quota_survives_restart_and_resumes_without_losing_queue(self):
+        games = [match(1), match(2, "2026-11-28")]
+        self.a.tick(games, now=NOW)
+        self.client.metadata["2"] = {"state": "maxLimitReached"}
+        self.client.posts.clear()
+        resumed = ReplayAcquirer(self.client, self.path)
+        result = resumed.tick(games, now=NOW + timedelta(minutes=90))
+        self.assertEqual(result["status"], "quota")
+        self.assertIsNone(resumed.state["active"])
+        resumed = ReplayAcquirer(self.client, self.path)
+        self.assertEqual(resumed.tick(games, now=NOW + timedelta(hours=2))["status"], "quota")
+        self.assertEqual(self.client.posts, [])
+        result = resumed.tick(games, now=datetime.fromisoformat(result["retryAt"]))
+        self.assertEqual(result["matchId"], "NA1_2")
+        self.assertEqual(result["status"], "downloading")
+        self.assertEqual(len(self.client.posts), 1)
+
+    def test_repeated_start_state_yields_to_next_replay(self):
+        self.client.mode = "retryDownload"
+        games = [match(1), match(2, "2026-11-28")]
+        self.a.tick(games, now=NOW)
+        self.client.posts.clear()
+        self.assertEqual(
+            self.a.tick(games, now=NOW + timedelta(seconds=6))["status"], "retryable_state"
+        )
+        self.assertEqual(self.client.posts, [])
+        self.assertEqual(self.a.tick(games, now=NOW + timedelta(seconds=8))["matchId"], "NA1_1")
+
     def test_stalled_poll_is_parked(self):
         self.a.tick([match(1)], now=NOW)
         self.assertEqual(

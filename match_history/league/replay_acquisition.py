@@ -127,9 +127,13 @@ class ReplayAcquirer:
             self.state["active"] = None
             self._save(now)
             return {"status": "downloaded", "matchId": identity}
+        # League can acknowledge a POST as downloading, then report quota on
+        # the next poll. Only a new attempt may probe stale quota metadata.
+        if status == "maxLimitReached" and active.get("lastRequestAt"):
+            return self._quota(now, identity)
         if status in ("download", "watch", "retryDownload", "maxLimitReached"):
-            # A GET can retain yesterday's quota state. Only a fresh download
-            # response re-arms the deadline; tick has already enforced it.
+            if active.get("lastRequestAt"):
+                return self._park(active, now, "retryable_state", status)
             # Persist intent before POST. A resumed tick polls first, so an
             # already-running download is never started again after a crash.
             active["phase"] = "download-requested"
