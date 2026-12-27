@@ -1,6 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Effect, Semaphore } from "effect";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { warmMatch } from "../../api/assets";
@@ -13,9 +23,12 @@ import { Portrait } from "../../components/Portrait";
 import { ProgressIndicator } from "../../components/ProgressIndicator";
 import { clock, dateLabel, modeLabel, number, patchLabel } from "../../domain/format";
 import type { HistoryRow } from "../../domain/model";
-import { PostgameReview } from "../lab/DecoderLab";
 import "./history.css";
 
+const PostgameReview =
+  import.meta.env.MODE === "research"
+    ? lazy(() => import("../lab/DecoderLab").then((m) => ({ default: m.PostgameReview })))
+    : null;
 export type HistoryFilters = {
   search: string;
   availability: string;
@@ -271,7 +284,11 @@ export function History() {
   ];
   return (
     <section className="history">
-      <PostgameReview />
+      {PostgameReview && (
+        <Suspense fallback={null}>
+          <PostgameReview />
+        </Suspense>
+      )}
       <div className="history-toolbar">
         <input
           ref={search}

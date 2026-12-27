@@ -22,7 +22,6 @@ from match_history.maintenance.import_current_damage import run as import_curren
 from match_history.replay.adapters import decode_replay
 from match_history.runtime_paths import APP_ROOT, league_installation_directory, state_directory
 from match_history.storage.backend import Backend, import_batch
-from match_history.storage.decoder_lab import DecoderLab
 from match_history.storage.import_requests import ImportRequests
 from match_history.storage.library import ReplayLibrary, _read_json
 
@@ -143,6 +142,8 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Origin") not in (None, "http://" + self.headers.get("Host", "")):
             return self.send_json(403, {"error": "Use the app to request an import"})
         if self.path == "/api/decoder-lab":
+            if not hasattr(self.server, "lab"):
+                return self.send_json(404, {"error": "Not found"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= 4096:
@@ -326,6 +327,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         route = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlsplit(self.path).path))
         if route in ("/api/decoder-lab", "/api/decoder-lab/latest"):
+            if not hasattr(self.server, "lab"):
+                return self.send_json(404, {"error": "Not found"})
             try:
                 result = self.server.lab.snapshot()
                 if route.endswith("/latest"):
@@ -509,6 +512,12 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def research_enabled():
+    if os.environ.get("MATCH_HISTORY_PACKAGED") == "1":
+        return (HERE / "match_history/research.enabled").is_file()
+    return os.environ.get("MATCH_HISTORY_RESEARCH") == "1"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8766)
@@ -528,7 +537,10 @@ def main():
         client, state_directory(HERE) / "replay-acquisition-state.json", FOLDERS
     )
     requests = ImportRequests(HERE / "cache/manual-imports.json")
-    server.lab = DecoderLab(HERE)
+    if research_enabled():
+        from match_history.storage.decoder_lab import DecoderLab
+
+        server.lab = DecoderLab(HERE)
     server.imports = requests
     server.acquirer = acquirer
     server.client = client
@@ -570,7 +582,8 @@ def main():
             try:
                 library.replay_dirs = tuple(acquirer.roots)
                 refresh(library, client, backend, None, requests, sync_client=False)
-                server.lab.scan()
+                if hasattr(server, "lab"):
+                    server.lab.scan()
             except Exception as error:
                 print("Import refresh failed:", type(error).__name__, str(error), flush=True)
             time.sleep(15)

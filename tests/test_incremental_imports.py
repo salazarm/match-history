@@ -113,6 +113,27 @@ class IncrementalImportTests(unittest.TestCase):
                 http.server_close()
                 thread.join()
 
+    def test_public_runtime_rejects_research_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            http = ThreadingHTTPServer(("127.0.0.1", 0), partial(server.Handler, directory=folder))
+            thread = threading.Thread(target=http.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f"http://127.0.0.1:{http.server_port}/api/decoder-lab"
+                for path, body in [
+                    (url, None),
+                    (url + "/latest", None),
+                    (url, b'{"action":"scan"}'),
+                ]:
+                    with self.assertRaises(urllib.error.HTTPError) as failure:
+                        urllib.request.urlopen(path, data=body, timeout=3)
+                    self.assertEqual(failure.exception.code, 404)
+                    failure.exception.close()
+            finally:
+                http.shutdown()
+                http.server_close()
+                thread.join()
+
     def test_manual_button_endpoint_is_durable_and_rejects_unknown_matches(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

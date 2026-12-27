@@ -1,5 +1,6 @@
 """Build the distributable payload from an explicit public-file allowlist."""
 
+import argparse
 import hashlib
 import json
 import pathlib
@@ -39,11 +40,13 @@ def prepare_portraits():
     print(f"Bundling all {len(roster['data'])} champion portraits ({roster['version']}).")
 
 
-def public_files():
+def public_files(*, research=False):
     package = ROOT / "match_history"
     files = list(package.glob("*.py"))
     for folder in ("analysis", "league", "maintenance", "replay", "replay/packets", "storage"):
         files += list((package / folder).glob("*.py"))
+    if not research:
+        files = [p for p in files if p.name != "decoder_lab.py"]
     files += list((package / "replay").glob("decode_*.cjs"))
     files += list((package / "replay/packets/assets").glob("packet*.json"))
     files += [ROOT / "LICENSE", ROOT / "THIRD_PARTY_NOTICES.md"]
@@ -213,18 +216,26 @@ print(json.dumps({"modules": list(names), "readerRevision": sys.modules["match_h
     print("Verified isolated bundled startup imports: " + result.stdout.strip())
 
 
-def prepare():
+def prepare(*, research=False):
     prepare_portraits()
-    verify_static_assets(public_files())
+    payload = public_files(research=research)
+    has_lab = any(
+        b"Help improve match analysis" in p.read_bytes() for p in payload if p.suffix == ".js"
+    )
+    if has_lab != research:
+        raise ValueError("Renderer research mode does not match the requested package")
+    verify_static_assets(payload)
     if DEST.resolve().parent != (ROOT / "desktop/build").resolve() or DEST.name != "backend":
         raise ValueError("Unexpected bundle target")
     if DEST.exists():
         shutil.rmtree(DEST)
     DEST.mkdir(parents=True, exist_ok=True)
-    for source in public_files():
+    for source in payload:
         target = DEST / source.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+    if research:
+        (DEST / "match_history/research.enabled").write_text("internal", encoding="ascii")
     archive = ROOT / "desktop/build" / f"python-{PYTHON_VERSION}-embed-amd64.zip"
     if not archive.exists():
         with urllib.request.urlopen(
@@ -258,4 +269,6 @@ def prepare():
 
 
 if __name__ == "__main__":
-    prepare()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--research", action="store_true")
+    prepare(research=parser.parse_args().research)

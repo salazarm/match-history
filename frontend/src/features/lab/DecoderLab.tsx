@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { getLab, updateLab } from "../../api/client";
 import { useCatalog } from "../../api/resources";
 import type { Catalog, MatchData } from "../../domain/model";
+import { getLab, updateLab } from "./client";
 import type { Answer, LabCommand, Question } from "./schema";
 import "./lab.css";
 
@@ -212,8 +212,7 @@ function Review({ lab, q }: { lab: Lab; q: Question }) {
 export function PostgameReview() {
   const lab = useLab(true);
   const data = lab.query.data;
-  const recent =
-    data?.questions.filter((q) => q.match === data.latest && !q.dismissed).slice(0, 2) ?? [];
+  const recent = data?.questions.filter((q) => q.match === data.latest && !q.dismissed) ?? [];
   const next = recent.find((q) => q.answer === null);
   if (!data?.enabled || (!next && !lab.active)) return null;
   return (

@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
-import { getLab, updateLab } from "../../api/client";
+import { getLab, updateLab } from "./client";
 import { DecoderLab, PostgameReview } from "./DecoderLab";
 import { LabSchema } from "./schema";
 
-vi.mock("../../api/client", () => ({ getLab: vi.fn(), updateLab: vi.fn() }));
+vi.mock("./client", () => ({ getLab: vi.fn(), updateLab: vi.fn() }));
 vi.mock("../../api/resources", () => ({
   useCatalog: () => ({
     data: {
@@ -97,4 +97,17 @@ it("lets a skipped question be revisited and preserves the selection when saving
   expect(screen.getByText("Final Form").closest("button")?.getAttribute("aria-pressed")).toBe(
     "true",
   );
+});
+
+it("keeps the third and later research questions accessible after answering the first two", async () => {
+  const questions = Array.from({ length: 6 }, (_, i) => ({
+    ...q,
+    key: `question-${i}`,
+    prompt: `Question ${i + 1}`,
+    answer: i < 2 ? [1344] : null,
+  }));
+  vi.mocked(getLab).mockResolvedValue(LabSchema.parse({ ...data, questions }));
+  mount(<PostgameReview />);
+  fireEvent.click(await screen.findByText("Review (4)"));
+  expect(screen.getByRole("dialog", { name: "Question 3" })).toBeTruthy();
 });

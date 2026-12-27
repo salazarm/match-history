@@ -1,8 +1,11 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { z } from "zod";
 import overlayPreview from "../../../docs/screenshots/mayhem-ranks.png";
-import { DecoderLab } from "../features/lab/DecoderLab";
 
+const DecoderLab =
+  import.meta.env.MODE === "research"
+    ? lazy(() => import("../features/lab/DecoderLab").then((m) => ({ default: m.DecoderLab })))
+    : null;
 const LeagueInstallationSchema = z.object({ directory: z.string().nullable() });
 
 const SettingsSchema = z.object({
@@ -218,7 +221,11 @@ export function Settings() {
           </section>
         </fieldset>
       )}
-      <DecoderLab />
+      {DecoderLab && (
+        <Suspense fallback={null}>
+          <DecoderLab />
+        </Suspense>
+      )}
     </section>
   );
 }

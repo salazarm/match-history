@@ -7,7 +7,6 @@ import {
   MatchDataSchema,
   PositionsSchema,
 } from "../domain/model";
-import { type LabCommand, LabSchema } from "../features/lab/schema";
 
 import {
   ApiTransport,
@@ -19,7 +18,7 @@ import {
 
 const ErrorResponse = z.object({ error: z.string() });
 
-function request<T>(path: string, schema: z.ZodType<T>, options: RequestInit = {}) {
+export function request<T>(path: string, schema: z.ZodType<T>, options: RequestInit = {}) {
   return Effect.gen(function* () {
     const fetch = yield* ApiTransport;
     const { response, decoded } = yield* Effect.tryPromise({
@@ -196,16 +195,3 @@ export async function streamEvents<T>(
 
   await Effect.runPromiseExit(listen, { signal });
 }
-
-export const getLab = (signal?: AbortSignal, latest = false) =>
-  Effect.runPromise(request(latest ? "/api/decoder-lab/latest" : "/api/decoder-lab", LabSchema), {
-    signal,
-  });
-export const updateLab = (command: LabCommand) =>
-  Effect.runPromise(
-    request("/api/decoder-lab", LabSchema, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(command),
-    }),
-  );

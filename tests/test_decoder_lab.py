@@ -88,6 +88,13 @@ class LabTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["conflicts"], 1)
         self.assertFalse(result["questions"][-1]["dismissed"])
 
+    def test_review_includes_each_unresolved_cast(self):
+        g = game(1, "Ashe", [2062])
+        g["casts"] = [
+            {"id": str(i), "ability": "Q", "time": i, "skillshot": True} for i in range(6)
+        ]
+        self.assertEqual(len({q["key"] for q in questions(g)}), 12)
+
     def test_question_types_and_validation(self):
         d = doc(augments=[317, 1181, 2062, 1243])
         d["summary"]["details"]["players"][0]["items"] = [6653]

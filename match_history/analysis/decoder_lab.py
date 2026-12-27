@@ -133,7 +133,7 @@ def questions(game):
         if marker in PANDORA_IDS and not player["replacements"] and len(picks) > 1:
             add(
                 f"replace-{marker}",
-                "Which augment did Pandora’s Box replace?",
+                "Which augment did Pandoraâ€™s Box replace?",
                 "replace",
                 85,
                 choices=[v for v in picks if v != marker],
@@ -163,10 +163,8 @@ def questions(game):
                 time=cast["time"],
                 castId=cast["id"],
             )
-            break
-    if 2062 in picks and game["casts"]:
-        cast = game["casts"][-1]
-        t = int(cast["time"])
+        if 2062 not in picks:
+            continue
         add(
             "echo-" + str(cast["id"]),
             f"Did Echo Cast repeat {cast['ability']} at {t // 60}:{t % 60:02d}?",

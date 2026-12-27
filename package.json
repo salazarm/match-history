@@ -1,6 +1,6 @@
 {
   "name": "match-history",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "private": true,
   "description": "League of Legends match history and replay analysis desktop application",
   "packageManager": "pnpm@11.25.0",
@@ -12,6 +12,7 @@
     "dev": "pnpm --dir frontend dev",
     "dev:desktop": "pnpm --dir desktop start",
     "build": "pnpm --dir frontend build",
+    "build:research": "pnpm --dir frontend exec vite build --mode research && python desktop/tools/prepare_bundle.py --research && pnpm --dir desktop exec electron-builder --config electron-builder.json --config.directories.output=research-dist --win --x64 --publish never",
     "build:desktop": "pnpm build && python desktop/tools/prepare_bundle.py && pnpm --dir desktop dist:win",
     "typecheck": "pnpm --dir frontend typecheck",
     "lint": "pnpm lint:web && pnpm lint:python",
