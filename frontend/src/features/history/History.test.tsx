@@ -90,6 +90,16 @@ function mount() {
   );
 }
 describe("history", () => {
+  it("updates the download count as the queue drains", () => {
+    useUiStore.setState({ queuedDownloads: 38 });
+    mount();
+    expect(screen.getByText("38 downloads queued")).toBeTruthy();
+    act(() => useUiStore.setState({ queuedDownloads: 1 }));
+    expect(screen.getByText("1 download queued")).toBeTruthy();
+    act(() => useUiStore.setState({ queuedDownloads: 0 }));
+    expect(screen.getByText("0 downloads queued")).toBeTruthy();
+    act(() => useUiStore.setState({ queuedDownloads: undefined }));
+  });
   it("distinguishes estimated downloads from a confirmed limit", () => {
     useUiStore.setState({ replayAllowance: { remaining: 1, limited: false } });
     mount();

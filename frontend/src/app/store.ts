@@ -29,6 +29,7 @@ type State = {
   sessions: Record<string, MatchView>;
   history: HistoryView;
   spikeTimelines: { casts: boolean; hits: boolean };
+  queuedDownloads?: number | undefined;
   replayAllowance?: { remaining: number; limited: boolean } | undefined;
   progress: Record<string, Progress | null>;
   toasts: Toast[];
