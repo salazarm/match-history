@@ -134,11 +134,41 @@ def attach_recorded_trackers(document, replay_path, *, force=False):
             and prior.get("status") in ("available", "partial", "unsupported")
         ):
             return prior
+        from match_history.replay.packets import tracker_records_16_24 as current
+
+        blocks = None
+        if source_build in current.BUILDS:
+            from match_history.replay.adapters import iter_blocks
+
+            blocks = current.tracker_blocks(iter_blocks(path, new_format=True))
         result = extract_replay_augment_trackers(
-            path, source.get("build"), people, selected_augments=selected, levels=levels
+            path,
+            source.get("build"),
+            people,
+            selected_augments=selected,
+            levels=levels,
+            **({"blocks": blocks} if blocks is not None else {}),
         )
         if not isinstance(result, dict) or result.get("schema") != SCHEMA:
             raise ValueError("invalid-result")
+        if blocks is not None:
+            from match_history.replay.replay_item_trackers import extract_replay_item_trackers
+
+            try:
+                items = {
+                    p["id"]: p.get("items", [])
+                    for p in document["summary"].get("details", {}).get("players", [])
+                }
+                analysis["itemTrackers"] = extract_replay_item_trackers(
+                    path,
+                    source_build,
+                    people,
+                    selected_items=items,
+                    include_history=True,
+                    blocks=blocks,
+                )
+            except ValueError, OSError, KeyError, IndexError, TypeError:
+                _LOG.warning("Item tracker data unavailable", exc_info=True)
         attributes = result.pop("nativeAttributes", None)
         if attributes is not None:
             analysis["nativeAttributes"] = attributes

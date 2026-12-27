@@ -85,3 +85,17 @@ For projectile outcomes, run `scripts/verify_projectile_lifecycle.py --help` to 
 A collision without champion damage can still be a confirmed non-champion hit. Require the spell's damage event, a verified caster, the same collision tick, and an entity outside the verified champion roster. Exclude ambiguous cases when more than one cast or target fits.
 
 Check whether an ability can deal area damage at normal projectile completion. In that case a completion is evidence of the endpoint. Link any named damage at that time before considering an outcome for a cast without damage.
+
+## Check stats on every patch
+
+Run this from the workspace root with the last verified full build as the baseline. Replace the build numbers for each patch and include each hotfix separately.
+
+```powershell
+python -m match_history.maintenance.verify_patch_stats --library "$env:APPDATA/Match History/library" --baseline 16.23.841.8428 --build 16.24.845.1217 --build 16.24.846.9498
+```
+
+The command recomputes trackers from archived replays in memory and checks the match API projection. It does not republish the user's history. The default sample is the latest 12 analyzed Mayhem games per build. Increase `--limit` to cover rare effects. Fewer than three matches or missing evidence for a required domain blocks verification. The coverage floor is 65% of eligible selections and at most 15 percentage points below the control. These thresholds flag regressions for investigation. They do not prove correctness.
+
+Check the report alongside fresh replay imports. Confirm damage and elimination counts, visible cast rows, owner and timestamp of augment acquisitions, stat counters, damage attribution, item counters after swaps, and derived bonuses. A calculation probe checks build support even when no real game has both a relevant augment and snapshots. Report that limitation separately. Verify the same values in the built app, including a player's Stats and Passed and rerolled tabs and a range ending before and after a pick.
+
+For 16.24 the sources are rosters 83 and 967, buff add 311, removal 1127, tooltip batch 292, purchases 1288, removal 225 and inventory swap 252. Bind only verified self effects to the current owner and slot. Check secondary buffs as well as the root. Corroborate values on held-out replays against independent damage events and item purchases, including wrong-owner, shifted-time and slot-reuse controls. Unknown packets and missing variables cannot establish zero. Never carry a reader forward solely because the damage packet still works.

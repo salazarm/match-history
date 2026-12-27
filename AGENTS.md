@@ -29,3 +29,8 @@ For renderer changes, apply the [Match History design skill](.agents/skills/matc
 - Drive affected flows in the built app; static checks do not establish visual parity. Preserve keyboard access, reduced motion, navigation state, and scroll position.
 - Build releases with `pnpm build:desktop`; keep the runtime allowlist and manifest checks intact. Source exports must exclude personal data and generated dependencies.
 - Coordinate file ownership before parallel edits and do not overwrite another worker's changes.
+
+## League patch compatibility
+
+- For every exact build, run the replay-layout skill's stats check against a previously verified build before calling a patch compatible. Damage graphs alone do not establish that the stat dialogs work.
+- Require evidence for each reader independently. Keep the prior build as a control and inspect the built Stats and Passed and rerolled tabs, item counters and timestamped scoreboard. Treat missing evidence as a reason to investigate and retry before release.

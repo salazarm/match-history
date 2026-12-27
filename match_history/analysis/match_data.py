@@ -10,8 +10,8 @@ from match_history.analysis.augment_damage import analyze_augment_damage, heavy_
 from match_history.analysis.augment_trackers import attach_recorded_trackers
 from match_history.analysis.damage_counters import add_counter
 from match_history.analysis.damage_origin import refresh_cached_origins
+from match_history.replay.packets.tracker_records_16_24 import BUILDS as TRACKER_BUILDS
 from match_history.replay.replay_augment_trackers import (
-    FINAL_FORM_BUILD,
     HEARTSTEEL_STICKER_BUILDS,
     project_pandora_replacements,
 )
@@ -63,14 +63,18 @@ def match_data(document, root=None):
     prior_trackers = document.get("analysis", {}).get("augmentTrackers")
     relative = document.get("source", {}).get("archivePath")
     if (
-        prior_trackers
-        and prior_trackers.get("revision") != TRACKER_REVISION
-        and document["source"].get("build") in HEARTSTEEL_STICKER_BUILDS | {FINAL_FORM_BUILD}
+        (
+            prior_trackers
+            or document["source"].get("build") in TRACKER_BUILDS
+            and document["summary"].get("queueId") == 2400
+        )
+        and (prior_trackers or {}).get("revision") != TRACKER_REVISION
+        and document["source"].get("build") in HEARTSTEEL_STICKER_BUILDS | TRACKER_BUILDS
         and isinstance(relative, str)
     ):
         replay = (root / relative).resolve()
         if replay.is_relative_to((root / "replays").resolve()) and replay.is_file():
-            refreshed = {**document, "analysis": dict(document["analysis"])}
+            refreshed = {**document, "analysis": dict(document.get("analysis", {}))}
             trackers = attach_recorded_trackers(refreshed, replay)
             if trackers.get("status") in ("available", "partial"):
                 document = refreshed

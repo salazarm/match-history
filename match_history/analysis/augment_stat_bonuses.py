@@ -6,6 +6,7 @@ import math
 from bisect import bisect_left
 from pathlib import Path
 
+from match_history.replay.packets.tracker_records_16_24 import BUILDS as CURRENT_BUILDS
 from match_history.replay.replay_attributes import stable_attribute
 from match_history.runtime_paths import APP_ROOT
 
@@ -120,7 +121,7 @@ def analyze_stat_bonuses(document, stats):
     """
     provenance = document.get("analysis", {}).get("augmentTrackers", {}).get("provenance", {})
     acquisitions = provenance.get("augmentAcquisitions", [])
-    supported = document.get("source", {}).get("build") in METADATA["builds"]
+    supported = document.get("source", {}).get("build") in CURRENT_BUILDS | set(METADATA["builds"])
     summary = document.get("summary", {})
     duration = summary.get("durationSeconds", 0)
     roster = {player["id"]: player["champion"] for player in summary.get("participants", [])}

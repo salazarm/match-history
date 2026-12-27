@@ -23,13 +23,47 @@ from match_history.analysis.augment_stat_bonuses import (
 )
 from match_history.analysis.augment_stat_bonuses import METADATA_PATH as TRACKER_METADATA_PATH
 from match_history.analysis.damage_origin import MARK_DAMAGE_HASH
+from match_history.replay.packets.tracker_records_16_24 import BUILDS as CURRENT_BUILDS
 from match_history.replay.replay_attributes import stable_attribute
 from match_history.runtime_paths import APP_ROOT
 
 PROFILE_PATH = APP_ROOT / "assets/augment-damage-effects-16.23.json"
 PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
 TRACKER_METADATA = TRACKER_METADATA_PATH.read_bytes()
-TRACKER_BUILDS = frozenset(json.loads(TRACKER_METADATA)["builds"])
+TRACKER_BUILDS = frozenset(json.loads(TRACKER_METADATA)["builds"]) | CURRENT_BUILDS
+# Dedicated effects observed after their owner acquired the matching 16.24 augment.
+CURRENT_EFFECTS = frozenset(
+    {
+        0x525F6F2,
+        0xF779B11,
+        0xF779B13,
+        0xF779B12,
+        0xDD525F3,
+        0xE311555,
+        0x91976B5,
+        0x84251A5,
+        0x94BA1E1,
+        0x1474B83,
+        0x94BA1E2,
+        0x8D2B445,
+        0xB16FEB5,
+        0x6EA177A,
+        0xBDFB8B4,
+        0x39781EC,
+        0xE363213,
+        0x50BF80,
+        0x7BDFA1E,
+        0x73EBD44,
+        0xB6C2282,
+        0x3EBC863,
+        0x452247C,
+        0x2401675,
+        0x25ED63B,
+        0xAD1C843,
+        0x3BFF8F5,
+        0xBB6C220,
+    }
+)
 NAMES_PATH = PROFILE_PATH.with_name("augments.json")
 HEAVY_HITTER = 1181
 STILL_HERE = 3131
@@ -1523,12 +1557,19 @@ def analyze_augment_damage(
     en_passant_indices=(),
 ):
     build = document["source"].get("build")
-    supported = build in PROFILE["builds"]
+    modern = build in CURRENT_BUILDS
+    supported = modern or build in PROFILE["builds"]
     damage = document.get("damage", {})
     verified = (
         damage.get("status") == "available"
         and damage.get("validation", {}).get("status") == "passed"
     )
+    validated_sources = {
+        row["participantId"]
+        for row in damage.get("validation", {}).get("participants", ())
+        if row.get("matches") is True
+    }
+    partial = modern and damage.get("status") == "partial" and bool(validated_sources)
     people = {player["id"]: player for player in document["summary"]["participants"]}
     details = {
         player["id"]: player
@@ -1564,10 +1605,26 @@ def analyze_augment_damage(
         mapped.add(EN_PASSANT)
     mapped.update(ACQUISITION_REQUIRED_EFFECTS.values())
     mapped.add(BIGGEST_SNOWBALL_EVER)
+    if modern:
+        mapped = {
+            row["augmentId"]
+            for key, rows in PROFILE["effects"].items()
+            if int(key) in CURRENT_EFFECTS
+            for row in rows
+        }
+        mapped.update(
+            value
+            for key, value in ACQUISITION_REQUIRED_EFFECTS.items()
+            if int(key) in CURRENT_EFFECTS
+        )
     acquisitions, resets = defaultdict(set), defaultdict(set)
     for row in provenance.get("augmentAcquisitions", ()):
         identity, augment, time = row["participantId"], row["augmentId"], row["firstObservedAt"]
-        if augment in ACQUISITION_REQUIRED_EFFECTS.values() or augment == BIGGEST_SNOWBALL_EVER:
+        if (
+            (modern and augment not in PANDORA_IDS)
+            or augment in ACQUISITION_REQUIRED_EFFECTS.values()
+            or augment == BIGGEST_SNOWBALL_EVER
+        ):
             acquisitions[identity, augment].add(time)
         elif augment in PANDORA_IDS:
             resets[identity].add(time)
@@ -1593,7 +1650,7 @@ def analyze_augment_damage(
         else {}
     )
     attributions = []
-    if supported and verified:
+    if supported and (verified or partial):
         snowball_bonuses = _biggest_snowball_damage(document, casts, lifetimes) if casts else ()
         for index, event in enumerate(damage.get("events", [])):
             source = event["source"]
@@ -1609,6 +1666,10 @@ def analyze_augment_damage(
                 continue
             effect = event.get("effectHash")
             if type(effect) is not int:
+                continue
+            if modern and (
+                effect not in CURRENT_EFFECTS or partial and source not in validated_sources
+            ):
                 continue
             effect_key = str(effect)
             if people[source]["champion"] in PROFILE.get("blockedChampionHashes", {}).get(
@@ -1637,6 +1698,10 @@ def analyze_augment_damage(
             if len(candidates) != 1:
                 continue
             augment = next(iter(candidates))
+            if modern:
+                window = lifetimes.get((source, augment))
+                if not window or not window[0] <= event["time"] < window[1]:
+                    continue
             observations[source][augment].append((amount, effect, target, event.get("time")))
             if include_events:
                 attributions.append({"eventIndex": index, "augmentId": augment})
@@ -1655,7 +1720,7 @@ def analyze_augment_damage(
             if not supported:
                 status = "unsupported-build"
                 reason = "Augment effect identities have not been verified for this replay build."
-            elif not verified:
+            elif not verified and not (partial and identity in validated_sources):
                 status = "events-unavailable"
                 reason = "Verified individual damage events are unavailable for this replay."
             elif augment not in mapped:
@@ -1707,7 +1772,7 @@ def analyze_augment_damage(
     result = {
         "schema": "league-augment-damage/v1",
         "revision": REVISION,
-        "status": "partial" if supported and verified else "unavailable",
+        "status": "partial" if supported and (verified or partial) else "unavailable",
         "scope": "enemy-champions",
         "players": players,
         "provenance": {

@@ -6,6 +6,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from match_history.replay.packets import tracker_records_16_24 as records
 from match_history.replay.replay_augment_trackers import (
     REVISION as TOOLTIP_REVISION,
 )
@@ -32,6 +33,7 @@ HEARTSTEEL_STACKS = {
 }
 REVISION = hashlib.sha256(
     Path(__file__).read_bytes()
+    + Path(records.__file__).read_bytes()
     + ASSET.read_bytes()
     + METADATA_PATH.read_bytes()
     + TOOLTIP_REVISION.encode()
@@ -136,8 +138,12 @@ def extract_replay_item_trackers(
         for p in people
     }
 
+    modern = build in records.BUILDS
+    if modern:
+        result["provenance"]["reader"] = "recorded-1288-225-252-292"
+
     def item_counters(item_id):
-        if item_id == 3084 and build == "16.23.841.8428":
+        if item_id == 3084 and (modern or build == "16.23.841.8428"):
             # Slot 0 starts at zero after purchase and records only stacked health.
             return (HEARTSTEEL_STACKS,)
         return METADATA["items"].get(str(item_id), {}).get("counters", ())
@@ -160,7 +166,7 @@ def extract_replay_item_trackers(
             else "Counter metadata not verified for this item",
         }
 
-    supported = build in PROFILE["builds"] and build in METADATA["builds"]
+    supported = modern or (build in PROFILE["builds"] and build in METADATA["builds"])
     declared = any(
         item_counters(item_id) for items in selected.values() for item_id in items if item_id
     )
@@ -190,32 +196,43 @@ def extract_replay_item_trackers(
     ordered = _footer_identity_order(path, people, expected_build=build)
     from match_history.replay.adapters import iter_blocks
 
-    rosters = {973: set(), 1214: set()}
+    rosters = {op: set() for op in records.ROSTER_IDS} if modern else {973: set(), 1214: set()}
+    buy, remove, swap, values = (1288, 225, 252, 292) if modern else (840, 797, 226, 817)
+    ops = (buy, remove, swap, values)
     packets = []
     seen = set()
     source = iter_blocks(path, new_format=True) if blocks is None else blocks
     for kind, chunk, time, packet_id, sender, payload in source:
         if kind == 2 and chunk == 1 and packet_id in rosters:
             rosters[packet_id].add(sender)
-        if packet_id in (840, 797, 226, 817):
+        if packet_id in ops and (not modern or kind == 1 or packet_id == values):
             key = (time, packet_id, sender, payload)
             if key not in seen:
                 seen.add(key)
                 packets.append((time, len(packets), packet_id, sender, payload))
-    if rosters[973] != rosters[1214] or len(rosters[973]) != len(ordered):
+    if modern:
+        entities = records.roster(rosters, ordered, build)
+    elif rosters[973] != rosters[1214] or len(rosters[973]) != len(ordered):
         raise ValueError("Unverified item entity roster")
-    entities = dict(zip(sorted(rosters[973]), ordered))
+    else:
+        entities = dict(zip(sorted(rosters[973]), ordered))
     active = {}
     tracked_history = {}
     collector_ownership = defaultdict(dict)
-    counts = {840: 0, 797: 0, 226: 0, 817: 0}
+    counts = dict.fromkeys(ops, 0)
+    skipped = 0
     for time, order, packet_id, sender, payload in sorted(
         packets, key=lambda row: (row[0], row[1])
     ):
         if not math.isfinite(time) or time < 0:
             raise ValueError("Invalid item event time")
-        if packet_id == 817:
-            for entry in decode_tooltip_updates(payload, build=build):
+        if packet_id == values:
+            updates = (
+                records.tooltips(payload)
+                if modern
+                else decode_tooltip_updates(payload, build=build)
+            )
+            for entry in updates:
                 key = (entry["owner"], entry["slot"])
                 if entry["mode"] == 3 and key in active:
                     for index, value in entry["values"]:
@@ -225,10 +242,24 @@ def extract_replay_item_trackers(
                         samples = active[key]["history"].setdefault(index, [])
                         if not samples or samples[-1]["value"] != value:
                             samples.append({"time": time, "value": value})
-            counts[817] += 1
+            counts[values] += 1
         elif sender in entities:
-            if packet_id == 840:
-                item = decode_item_add(payload)
+            if modern:
+                try:
+                    decoded = {
+                        buy: records.item_add,
+                        remove: records.item_remove,
+                        swap: records.item_swap,
+                    }[packet_id](payload)
+                except KeyError, IndexError, ValueError:
+                    # The affected slot cannot be proven. End this owner's
+                    # bindings until the next explicit purchases.
+                    for slot in range(10):
+                        active.pop((sender, slot), None)
+                    skipped += 1
+                    continue
+            if packet_id == buy:
+                item = decoded if modern else decode_item_add(payload)
                 if item["itemId"] and 0 <= item["slot"] < 10:
                     active[(sender, item["slot"])] = {
                         "itemId": item["itemId"],
@@ -239,10 +270,10 @@ def extract_replay_item_trackers(
                     key = (sender, item["itemId"])
                     if item_counters(item["itemId"]):
                         tracked_history.setdefault(key, []).append(active[sender, item["slot"]])
-            elif packet_id == 797:
-                active.pop((sender, decode_item_remove(payload)), None)
+            elif packet_id == remove:
+                active.pop((sender, decoded if modern else decode_item_remove(payload)), None)
             else:
-                source, destination = decode_item_swap(payload)
+                source, destination = decoded if modern else decode_item_swap(payload)
                 left = active.pop((sender, source), None)
                 right = active.pop((sender, destination), None)
                 if 0 <= source < 10 and 0 <= destination < 10:
@@ -258,7 +289,9 @@ def extract_replay_item_trackers(
                 history = collector_ownership[sender]
                 if not history or next(reversed(history.values())) != owns_collector:
                     history[time] = owns_collector
-    incomplete = False
+    incomplete = bool(skipped)
+    if skipped:
+        result["provenance"]["skippedInventoryChanges"] = skipped
     for entity, participant_id in entities.items():
         items = []
         final = selected[participant_id]

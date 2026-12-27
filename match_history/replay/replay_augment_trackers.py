@@ -9,6 +9,7 @@ from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
 
+from match_history.replay.packets import tracker_records_16_24 as current
 from match_history.replay.replay_attributes import REVISION as ATTRIBUTE_REVISION
 from match_history.replay.replay_attributes import P as ATTRIBUTE_PROFILE
 from match_history.replay.replay_attributes import analyze_attributes
@@ -63,6 +64,8 @@ HEARTSTEEL_FIXED_GAINS = (
 HEARTSTEEL_LEVEL_SCALED_STATS = {"attackDamage", "abilityPower", "health"}
 REVISION = hashlib.sha256(
     Path(__file__).read_bytes()
+    + Path(current.__file__).read_bytes()
+    + Path(__file__).with_name("replay_item_trackers.py").read_bytes()
     + ASSET.read_bytes()
     + METADATA_PATH.read_bytes()
     + CATALOG_PATH.read_bytes()
@@ -740,7 +743,7 @@ def _final_form_grants(blocks, ordered, selected):
 
 
 def extract_replay_augment_trackers(
-    path, build, participants, *, selected_augments=None, levels=None
+    path, build, participants, *, selected_augments=None, levels=None, blocks=None
 ):
     """Join recorded mode1 tooltip values to exact selected augment buff lifetimes."""
     result = {
@@ -778,7 +781,8 @@ def extract_replay_augment_trackers(
         selected[person["id"]] = list(
             dict.fromkeys(int(value) for value in ids if value is not None and int(value) > 0)
         )
-    if build not in PROTOCOL["builds"] or build not in METADATA["builds"]:
+    modern = build in current.BUILDS
+    if not modern and (build not in PROTOCOL["builds"] or build not in METADATA["builds"]):
         result["players"] = [
             {
                 "participantId": person["id"],
@@ -794,14 +798,6 @@ def extract_replay_augment_trackers(
             }
             for person in people
         ]
-        if build == FINAL_FORM_BUILD and any(1238 in picks for picks in selected.values()):
-            from match_history.replay.adapters import iter_blocks
-
-            ordered, _ = _footer_roster(path, people, build)
-            grants = _final_form_grants(iter_blocks(path, new_format=True), ordered, selected)
-            if grants:
-                result["status"] = "partial"
-                result["provenance"]["transmuteGrants"] = grants
         return result
     if not any(
         METADATA["augments"].get(str(augment), {}).get("rootSpellHash") is not None
@@ -835,28 +831,41 @@ def extract_replay_augment_trackers(
     ordered = _footer_identity_order(path, people, expected_build=build)
     from match_history.replay.adapters import iter_blocks
 
-    roster = {973: set(), 1214: set()}
+    roster = {op: set() for op in current.ROSTER_IDS} if modern else {973: set(), 1214: set()}
+    tracker_ops = (311, 1127, 292) if modern else (631, 817, 838)
+    grant_blocks = (
+        []
+        if build == FINAL_FORM_BUILD and any(1238 in picks for picks in selected.values())
+        else None
+    )
     packets = []
     quest_packets = []
     attribute_blocks = []
     seen_packets = set()
     for packet_order, (kind, chunk, time, packet_id, sender, payload) in enumerate(
-        iter_blocks(path, new_format=True)
+        iter_blocks(path, new_format=True) if blocks is None else blocks
     ):
         if kind == 2 and chunk == 1 and packet_id in roster:
             roster[packet_id].add(sender)
-        if packet_id == ATTRIBUTE_PROFILE["packetId"]:
+        if grant_blocks is not None and (
+            packet_id in current.ROSTER_IDS or packet_id == 311 and len(payload) in (22, 23, 26, 27)
+        ):
+            grant_blocks.append((kind, chunk, time, packet_id, sender, payload))
+        if not modern and packet_id == ATTRIBUTE_PROFILE["packetId"]:
             attribute_blocks.append((kind, chunk, time, packet_id, sender, payload))
-        if packet_id in (304, 1175):
+        if not modern and packet_id in (304, 1175):
             quest_packets.append((time, packet_order, kind, packet_id, payload))
-        if packet_id in (631, 817, 838):
+        if packet_id in tracker_ops:
             identity = (time, packet_id, sender, payload)
             if identity not in seen_packets:
                 seen_packets.add(identity)
                 packets.append((time, len(packets), kind, packet_id, sender, payload))
-    if roster[973] != roster[1214] or len(roster[973]) != len(ordered):
+    if modern:
+        entities = current.roster(roster, ordered, build)
+    elif roster[973] != roster[1214] or len(roster[973]) != len(ordered):
         raise ValueError("Unverified augment entity roster")
-    entities = dict(zip(sorted(roster[973]), ordered))
+    else:
+        entities = dict(zip(sorted(roster[973]), ordered))
     events = []
     acquisition_hashes = {
         (entity, metadata["rootSpellHash"]): augment
@@ -865,52 +874,62 @@ def extract_replay_augment_trackers(
         if (metadata := METADATA["augments"].get(str(augment)))
         and metadata.get("rootSpellHash") is not None
     }
-    if build == "16.23.841.8428":
+    if modern or build == "16.23.841.8428":
         acquisition_hashes.update(
             ((entity, ECHO_CAST_REPLAY_HASH), 2062)
             for entity, participant in entities.items()
             if 2062 in selected[participant]
         )
     acquisitions = {}
-    counts = {631: 0, 817: 0, 838: 0}
-    for time, order, kind, packet_id, sender, payload in packets:
-        if not math.isfinite(time) or time < 0:
-            raise ValueError("Invalid augment event time")
-        if packet_id == 817:
-            for entry in decode_tooltip_updates(payload, build=build):
-                if entry["owner"] in entities and entry["mode"] == 1:
-                    for index, value in entry["values"]:
-                        if not math.isfinite(value):
-                            raise ValueError("Nonfinite augment counter")
-                    events.append((time, order, 2, "values", entry["owner"], entry))
-            counts[817] += 1
-        elif sender in entities:
-            entry = (
-                decode_buff_add(payload, build=build)
-                if packet_id == 631
-                else decode_buff_remove(payload)
-            )
-            if packet_id == 631:
-                augment = acquisition_hashes.get((sender, entry["hash"]))
-                if augment is not None:
-                    key = (entities[sender], augment)
-                    acquisitions[key] = min(time, acquisitions.get(key, time))
-            entry["snapshot"] = kind == 2
-            events.append(
-                (
-                    time,
-                    order,
-                    0 if packet_id == 631 else 1,
-                    "add" if packet_id == 631 else "remove",
-                    sender,
-                    entry,
+    counts = dict.fromkeys(tracker_ops, 0)
+    if modern:
+        events = list(current.augment_events(packets, entities, counts))
+    else:
+        for time, order, kind, packet_id, sender, payload in packets:
+            if not math.isfinite(time) or time < 0:
+                raise ValueError("Invalid augment event time")
+            if packet_id == 817:
+                for entry in decode_tooltip_updates(payload, build=build):
+                    if entry["owner"] in entities and entry["mode"] == 1:
+                        for index, value in entry["values"]:
+                            if not math.isfinite(value):
+                                raise ValueError("Nonfinite augment counter")
+                        events.append((time, order, 2, "values", entry["owner"], entry))
+                counts[817] += 1
+            elif sender in entities:
+                entry = (
+                    decode_buff_add(payload, build=build)
+                    if packet_id == 631
+                    else decode_buff_remove(payload)
                 )
-            )
-            counts[packet_id] += 1
-    # Keyframes may be stored after newer stream events. Timeline order owns state.
-    events.sort(key=lambda event: (event[0], event[1]))
+                entry["snapshot"] = kind == 2
+                events.append(
+                    (
+                        time,
+                        order,
+                        0 if packet_id == 631 else 1,
+                        "add" if packet_id == 631 else "remove",
+                        sender,
+                        entry,
+                    )
+                )
+                counts[packet_id] += 1
+        # Keyframes may be stored after newer stream events. Timeline order owns state.
+        events.sort(key=lambda event: (event[0], event[1]))
+    for time, _, _, operation, entity, entry in events:
+        if operation != "add" or (modern and not entry["primary"]):
+            continue
+        if (augment := acquisition_hashes.get((entity, entry["hash"]))) is not None:
+            acquisitions.setdefault((entities[entity], augment), time)
     pandora_grants = _pandora_grants(events, entities, selected)
     transmute_grants = _transmute_grants(events, entities, selected)
+    if grant_blocks:
+        known = {(g["participantId"], g["grantingAugmentId"]) for g in transmute_grants}
+        transmute_grants.extend(
+            g
+            for g in _final_form_grants(grant_blocks, ordered, selected)
+            if (g["participantId"], g["grantingAugmentId"]) not in known
+        )
     result["provenance"]["pandoraGrants"] = pandora_grants
     result["provenance"]["augmentReplacements"] = _pandora_replacements(
         events, entities, acquisition_hashes, pandora_grants
@@ -1185,21 +1204,25 @@ def extract_replay_augment_trackers(
     )
     result["status"] = "partial" if incomplete else "available"
     result["provenance"]["questProgress"] = quest_provenance
-    try:
-        result["nativeAttributes"] = analyze_attributes(
-            path, build, entities=entities, blocks=attribute_blocks
-        )
-    except (ValueError, OSError, struct.error) as error:
-        result["nativeAttributes"] = {
-            "schema": "league-native-attributes/v1",
-            "revision": ATTRIBUTE_REVISION,
-            "status": "unavailable",
-            "observations": [],
-            "provenance": {"source": "recorded-hero-replication", "reason": type(error).__name__},
-        }
+    if not modern:
+        try:
+            result["nativeAttributes"] = analyze_attributes(
+                path, build, entities=entities, blocks=attribute_blocks
+            )
+        except (ValueError, OSError, struct.error) as error:
+            result["nativeAttributes"] = {
+                "schema": "league-native-attributes/v1",
+                "revision": ATTRIBUTE_REVISION,
+                "status": "unavailable",
+                "observations": [],
+                "provenance": {
+                    "source": "recorded-hero-replication",
+                    "reason": type(error).__name__,
+                },
+            }
     result["provenance"].update(
         {
-            "reader": "native-generated-631-817-838",
+            "reader": "recorded-311-292-1127" if modern else "native-generated-631-817-838",
             "packetCounts": counts,
             "binding": "selected-verified-spell-hash+entity+buff-slot+lifetime",
             "observationPolicy": "last observed coherent instance; later empty instances retain historical readings",

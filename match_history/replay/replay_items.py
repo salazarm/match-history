@@ -896,11 +896,13 @@ def observed_heartsteel_procs(document, markers, ownership, combat=None):
 
 
 def observed_item_damage(document):
+    from match_history.replay.packets.tracker_records_16_24 import BUILDS
+
+    modern = document["source"].get("build") in BUILDS
     damage = document["damage"]
-    if (
-        document["source"].get("build") != "16.23.841.8428"
-        or damage.get("validation", {}).get("status") != "passed"
-    ):
+    if (not modern and document["source"].get("build") != "16.23.841.8428") or damage.get(
+        "validation", {}
+    ).get("status") != "passed":
         return {}
     inventory = {}
     changes = {}
@@ -908,6 +910,22 @@ def observed_item_damage(document):
     champions = {player["id"]: player["champion"] for player in document["summary"]["participants"]}
     for index, hit in enumerate(damage["events"]):
         effect_hash = hit.get("effectHash")
+        if modern and effect_hash not in {
+            0xA79D365,
+            0x7788A6B,
+            0xD79D365,
+            0x77949A5,
+            0xE794905,
+            0x2790DDB,
+            0x43CD8B5,
+            0x4D2320B,
+            0x879D445,
+            0x84BEB4,
+            0x6F00B44,
+            0x73F9097,
+            0x515B07B,
+        }:
+            continue
         effect = ITEM_DAMAGE_EFFECTS.get(effect_hash)
         if (champions.get(hit["source"]), effect_hash) in HURRICANE_BOLTS:
             effect = (RUNAANS_HURRICANE, "Runaan's Hurricane")
